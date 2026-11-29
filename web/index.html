@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>삼국지: 난세인생</title>
+<link rel="icon" href="/icon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&family=Gowun+Batang:wght@400;700&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 시작 화면 -->
+<section id="screen-title" class="screen active">
+  <div class="title-box">
+    <div class="title-row"><h1 class="hanja-title">三國志</h1><div class="seal">亂</div></div>
+    <div class="brush-title">난세인생</div>
+    <p class="subtitle">광화 7년, 창천은 이미 죽었으니 황천이 마땅히 서리라</p>
+    <div class="title-buttons">
+      <button id="btn-continue" class="btn hidden">이어서 하기</button>
+      <button id="btn-new" class="btn primary">새로운 삶</button>
+      <button id="btn-load-title" class="btn">불러오기</button>
+      <button id="btn-settings-title" class="btn">설정</button>
+    </div>
+  </div>
+</section>
+
+<!-- 캐릭터 생성 -->
+<section id="screen-create" class="screen">
+  <div class="create-wrap">
+    <h2>새로운 삶</h2>
+    <p class="hint">이 사람은 서기 166년 무렵에 태어나, 황건적이 일어나는 184년 봄에 막 열여덟 어른이 된다. 어린 시절은 빠르게 지나간다. 만든 뒤에는 능력치를 다시 볼 수 없다.</p>
+
+    <fieldset>
+      <legend>세계 설정</legend>
+      <label class="check"><input type="checkbox" id="f-immortal"> 불사 모드 — 세상 모든 사람이 늙어 죽지 않는다 (싸움, 병, 암살로는 죽을 수 있다)</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>이름과 태생</legend>
+      <div class="row">
+        <label>성 <input id="f-surname" maxlength="2" placeholder="예: 진"></label>
+        <label>이름 <input id="f-given" maxlength="2" placeholder="예: 율"></label>
+        <label>자(字) <input id="f-courtesy" maxlength="3" placeholder="없어도 됨"></label>
+        <label>성별
+          <select id="f-gender"><option value="male">남</option><option value="female">여</option></select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="grow">태어난 곳 <select id="f-region"></select></label>
+        <label class="grow">출신 가문 <select id="f-family"></select></label>
+      </div>
+      <p class="desc" id="region-desc"></p>
+      <p class="desc" id="family-desc"></p>
+      <div class="row">
+        <label>부모
+          <select id="f-parents"><option>둘 다</option><option>아버지만</option><option>어머니만</option><option>없음</option></select>
+        </label>
+        <label>형제자매 <input id="f-siblings" type="number" min="0" max="3" value="1"></label>
+        <label class="grow">어린 시절에 가장 많이 한 것 <select id="f-childhood"></select></label>
+      </div>    </fieldset>
+
+    <fieldset>
+      <legend>외모</legend>
+      <div class="grid-app" id="app-fields"></div>
+      <label class="grow">눈에 띄는 특징 (직접 적기, 쉼표로 구분, 없어도 됨)
+        <input id="f-distinctive" placeholder="예: 왼손 약지가 짧다, 웃을 때 보조개">
+      </label>
+    </fieldset>
+
+    <fieldset>
+      <legend>성격</legend>
+      <div id="personality"></div>
+      <p class="hint">특성 (원하는 만큼, 서로 모순되는 것은 함께 못 고름)</p>
+      <div id="traits" class="traits"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>타고난 재능 <span id="stat-left" class="stat-left"></span></legend>
+      <div id="stats"></div>
+      <p class="hint">각 0~100, 합계 최대 350. 처음부터 이 힘을 가진 게 아니다. 태어날 때부터 시작하고, 자라면서 그 일을 꾸준히 해야 재능만큼 자란다(수련하면 넘어설 수도 있다). 안 하면 6할 언저리에 머문다. 만든 뒤에는 숨겨진다.</p>
+    </fieldset>
+
+    <p id="create-error" class="error"></p>
+    <div class="create-buttons">
+      <button id="btn-create-back" class="btn">돌아가기</button>
+      <button id="btn-create-go" class="btn primary">세상에 태어나기</button>
+    </div>
+  </div>
+</section>
+
+<!-- 게임 화면 -->
+<section id="screen-game" class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="hanja">三國志</span> <span class="brush">난세인생</span></div>
+    <nav>
+      <button class="link" id="btn-map">지도</button>
+      <button class="link" id="btn-house">집안</button>
+      <button class="link" id="btn-people">인물</button>
+      <button class="link" id="btn-save">저장</button>
+      <button class="link" id="btn-load">불러오기</button>
+      <button class="link" id="btn-chronicle">연대기</button>
+      <button class="link" id="btn-settings">설정</button>
+      <button class="link" id="btn-title">처음으로</button>
+    </nav>
+    <div class="usage" id="usage" title="오늘 쓴 AI 사용 요금 (추정)"></div>
+  </header>
+  <div class="layout">
+    <aside class="side">
+      <div class="block">
+        <div class="who" id="s-name"></div>
+        <div class="sub" id="s-social"></div>
+      </div>
+      <div class="block">
+        <div class="label">때</div>
+        <div id="s-date"></div>
+        <div class="sub" id="s-time"></div>
+      </div>
+      <div class="block">
+        <div class="label">곳</div>
+        <div id="s-location"></div>
+        <div class="sub" id="s-seat"></div>
+      </div>
+      <div class="block">
+        <div class="label">몸</div>
+        <div id="s-health"></div>
+        <div class="sub" id="s-injuries"></div>
+      </div>
+      <div class="block">
+        <div class="label">가진 돈</div>
+        <div id="s-wealth"></div>
+        <div class="sub" id="s-estate"></div>
+      </div>
+      <div class="block" id="b-family">
+        <div class="label">식구</div>
+        <div id="s-family" class="link-like" title="집안 창 열기"></div>
+      </div>
+      <div class="block">
+        <div class="label">관직</div>
+        <div id="s-office"></div>
+      </div>
+      <div class="block">
+        <div class="label">지휘</div>
+        <div id="s-command"></div>
+      </div>
+      <div class="block">
+        <div class="label">소속</div>
+        <div id="s-faction"></div>
+      </div>
+      <div class="block" id="b-goal">
+        <div class="label">품은 뜻</div>
+        <div id="s-goal"></div>
+      </div>
+      <div class="block" id="b-age">
+        <div class="label">나이</div>
+        <div id="s-age"></div>
+      </div>
+      <div class="block">
+        <div class="label">곁에 있는 사람</div>
+        <ul id="s-nearby"></ul>
+      </div>
+    </aside>
+    <main class="story-col">
+      <div id="notice" class="notice hidden"></div>
+      <div id="story" class="story"></div>
+      <div id="loading" class="loading hidden">붓을 적시는 중…</div>
+      <div id="timer" class="timer hidden"><div class="timer-bar"></div><span class="timer-text"></span></div>
+      <div id="choices" class="choices"></div>
+    </main>
+  </div>
+</section>
+
+<!-- 팝업 -->
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <button class="modal-close" id="modal-close">×</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
