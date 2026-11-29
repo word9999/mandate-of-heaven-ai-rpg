@@ -1,0 +1,16 @@
+# API 키와 사용량 기록, 앱 창 프로필 (절대 올리지 않음)
+config/
+
+# 개인 저장 파일
+saves/
+
+# 파이썬 캐시와 시험 출력
+__pycache__/
+*.pyc
+*.out
+*.log
+server/x
+server/index.html
+*.db
+*.db.tmp
+*.db-journal
