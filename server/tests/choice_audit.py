@@ -3,7 +3,7 @@
 실행:  python -X utf8 삼국지게임/server/tests/choice_audit.py          (판마다 140장면, 몇 분)
        AUDIT_TURNS=60 python -X utf8 ...                              (빨리)
 
-도는 길: 여섯 집안(어린 시절부터), 재능이 뛰어난 판, 황건, 190년 백성·병졸·둔장·군사마·모사(종사·참군)·문관
+도는 길: 여섯 집안(어린 시절부터), 재능이 뛰어난 판, 황건, 190년 백성·병졸·둔장·군사마·모사(종사·참군)·문관, 201·209년 후반
 보는 것: 오류로 멈춤, 글 깨짐(조사·자리표시), 숫자 날수, 같은 선택지 두 번, 같은 호칭의 두 사람, 죽은/다른 고을 사람에게 말 걸기,
         끝난 사건의 선택지, 군에 있는데 입대, 한밤의 낮일, 한 장면에 같은 문장 두 번, 같은 묶음 맴돎, 방금 한 일 반복
 안전: integration.py처럼 저장(saves/)과 설정(config/)을 임시 폴더로 돌린다. AI는 부르지 않는다(돈이 들지 않음).
@@ -23,6 +23,7 @@ import integration as T  # noqa: E402
 from engine import military as M, offices as OF, calendar  # noqa: E402
 
 ISS = defaultdict(list)
+PHASES = defaultdict(Counter)  # 판마다 지나간 단계 (드문 장면이 실제로 나왔는지 보려고)
 SEEN = defaultdict(set)
 ERRS = Counter()
 ERR_EX = {}
@@ -118,6 +119,7 @@ def play(tag, g, turns, seed, prefer=()):
             qs = w.flags["quiz"]["questions"]
             g.answer_quiz([("1" if q["kind"] in ("output", "code") else ["x"] * q.get("blanks", 1)) for q in qs])
             continue
+        PHASES[re.sub(r"\d+$", "", tag)][w.phase] += 1
         check(g, tag, prev_ids, prev_pick, hist)
         ch = g.current["choices"]
         if not ch:
@@ -213,6 +215,88 @@ for s in range(2):
         print("문관 임명 실패", e)
     play(f"문관{s}", start_world(w), TURNS, 50 + s, prefer=("cv_",))
 
+# 후반: 200년 관도 뒤·208년 적벽 무렵
+for s, yr in enumerate([201, 209]):
+    w = copy.deepcopy(base)
+    T.run_until(w, T.D(yr, 3, 1))
+    w.witnessed = []
+    p = w.player
+    p["alive"], p["health"] = True, 85
+    play(f"후반{yr}년", start_world(w), TURNS, 80 + s)
+
+# 드문 장면을 일부러 만들어 돈다: 악행·옥, 공성·약탈, 수배, 현령(조서), 적과 마주한 장교(모략 편지)
+from engine import siege, wanted  # noqa: E402
+for s in range(2):
+    w = copy.deepcopy(base)
+    p = w.player
+    p["alive"], p["health"] = True, 90
+    p["personality"]["도덕"] = 20
+    play(f"악행{s}", start_world(w), TURNS, 90 + s, prefer=("crime_", "accuse:", "urge:", "c_provoke", "cr_", "jail_", "ar_"))
+for s in range(2):
+    w = copy.deepcopy(base)
+    p = w.player
+    p["alive"], p["health"] = True, 90
+    ours = next(a for a in w.armies if a["alive"] and a["faction"] == "관동군" and a.get("location"))
+    p["location"] = ours["location"]
+    M.join(w, p["id"], ours["id"])
+    M.set_rank(w, ours["id"], p["id"], "군사마", "시험")
+    siege.start(w, ours["id"], ours["location"], walls=50, food=40, garrison=800, holder="동탁군")
+    play(f"공성{s}", start_world(w), TURNS, 100 + s, prefer=("sg_", "sk_", "bt_", "mil_"))
+for s in range(2):
+    w = copy.deepcopy(base)
+    p = w.player
+    p["alive"], p["health"] = True, 90
+    wanted.post(w, "murder", p.get("home") or p["location"], reach=3)
+    play(f"수배{s}", start_world(w), TURNS, 110 + s, prefer=("travel:", "route:", "sit_", "look", "rumor"))
+for s in range(2):
+    w = copy.deepcopy(base)
+    p = w.player
+    p["alive"], p["health"] = True, 90
+    p["location"] = p["home"]
+    try:
+        OF.appoint(w, p["id"], "hyeonryeong", p["home"], appointer="시험", quiet=True)
+    except Exception:  # noqa: BLE001
+        OF.appoint(w, p["id"], "gunri", p["home"], appointer="시험", quiet=True)
+    w.flags.setdefault("merit_points", 0)
+    play(f"현령{s}", start_world(w), TURNS, 120 + s, prefer=("cv_", "ed_", "wait30"))
+for s in range(2):
+    w = copy.deepcopy(base)
+    p = w.player
+    p["alive"], p["health"] = True, 90
+    p["attributes"].update({"지력": 75})
+    ours = next(a for a in w.armies if a["alive"] and a["faction"] == "관동군" and a.get("location"))
+    p["location"] = ours["location"]
+    M.join(w, p["id"], ours["id"])
+    M.set_rank(w, ours["id"], p["id"], "둔장", "시험")
+    M.new_army(w, "시험 서량군", "동탁군", None, ours["location"], 12000, training=60, morale=60)
+    play(f"모략{s}", start_world(w), TURNS, 130 + s, prefer=("st_", "mil_wait", "wait"))
+
+# 악행을 꾸미는 장면, 옥에 갇힌 장면을 일부러 연다 (무작위로는 거의 안 나왔다)
+from engine import crime  # noqa: E402
+for s in range(2):
+    w = copy.deepcopy(base)
+    p = w.player
+    p["alive"], p["health"] = True, 90
+    p["personality"]["도덕"] = 15
+    g = start_world(w)
+    sc = crime.start_plan(w)
+    g._present(sc, crime.candidates(w), "남모르게 은밀한 일을 꾸민다")
+    play(f"꾸밈{s}", g, TURNS // 2, 140 + s, prefer=("cr_",))
+for s in range(3):
+    w = copy.deepcopy(base)
+    p = w.player
+    p["alive"], p["health"] = True, 90
+    victim = next(c for c in w.characters.values() if c["alive"] and c["id"] != p["id"] and not c.get("historical")
+                  and c.get("location") == p.get("location"))
+    cs = crime.new_case(w, ["theft", "assault", "murder"][s], p["id"], victim["id"], p["location"], night=True, place="골목",
+                        method="몽둥이", evidence=["핏자국"], witnesses=[])
+    crime._jail_player(w, cs)
+    g = start_world(w)
+    w.phase = "jail"
+    g._present({"scene_type": "jail", "facts": crime.jail_intro(w) if isinstance(crime.jail_intro(w), list) else ["옥에 갇혔다."]},
+               crime.jail_candidates(w), None)
+    play(f"옥{s}", g, TURNS // 2, 150 + s, prefer=("jail_", "j_"))
+
 # 일부러 둔 되풀이 (매파가 새 혼처를 내놓았을 때의 '다른 혼처', 이튿날 다시 청하는 일거리, 수련 같은 병서 공부)
 SOFT = {"방금 한 일이 또 선택지로"}
 INTENDED = ("v_match_other", "c_work", "sf_study")
@@ -229,6 +313,9 @@ for k, v in sorted(ISS.items(), key=lambda kv: -len(kv[1])):
     print(f"\n### {'[반드시 고칠 것] ' if k in hard else '[살펴볼 것] '}{k}: {len(v)}가지")
     for x in v[:10]:
         print("  -", x)
+print("\n### 판마다 지나간 단계 (드문 장면이 실제로 나왔는지)")
+for t, c in PHASES.items():
+    print(f"  {t}: " + ", ".join(f"{k} {n}" for k, n in c.most_common()))
 ok = not ERRS and not hard
 print("\n결과:", "통과" if ok else f"실패 (멈춤 {len(ERRS)}가지, 고칠 것 {sum(len(v) for v in hard.values())}가지)")
 sys.exit(0 if ok else 1)

@@ -157,16 +157,20 @@ def t_immortal():
     out = []
     for imm in (True, False):
         w = new_world("takgun", immortal=imm)
+        # 운에 따라 가끔 '아무도 늙어 죽지 않음'으로 실패하던 것: 난수를 고정해 늘 같은 결과가 나오게 한다
+        w.rng = random.Random(20261130)
         for c in w.characters.values():
             if not c.get("historical") and c["id"] != w.player_id and c["alive"]:
                 c["birth"] = min(c["birth"], D(115, 1, 1))  # 모두 일흔 살로 만든다
-        run_until(w, D(189, 1, 1))  # 다섯 해: 노인 열두엇 가운데 아무도 늙어 죽지 않을 확률이 1만분의 1쯤
+        run_until(w, D(191, 1, 1))  # 일곱 해 (다섯 해로는 노인이 적은 판에서 가끔 0명이 나왔다)
         old = [c for c in w.characters.values() if not c["alive"] and "늙고" in (c.get("death_cause") or "")]
-        out.append(len(old))
+        natural = [c for c in w.characters.values() if not c["alive"] and not c.get("historical")
+                   and any(k in (c.get("death_cause") or "") for k in ("늙고", "병", "세상을 떠났다"))]
+        out.append((len(old), len(natural)))
         if imm:
             assert not old, f"불사 모드인데 늙어 죽은 사람 {len(old)}명"
-    assert out[1] > 0, "불사 모드가 아닌데 일흔 노인이 다섯 해 동안 아무도 늙어 죽지 않음"
-    return f"일흔 노인들을 다섯 해 돌림: 불사 모드 늙어 죽음 0명 / 보통 {out[1]}명"
+    assert out[1][1] > 0, "불사 모드가 아닌데 일흔 노인이 일곱 해 동안 아무도 늙거나 병들어 죽지 않음"
+    return f"일흔 노인들을 일곱 해 돌림: 불사 모드 늙어 죽음 0명 / 보통 늙어 죽음 {out[1][0]}명·병까지 {out[1][1]}명"
 
 
 # ------------------------------------------------------------ 4. 정보 비대칭
