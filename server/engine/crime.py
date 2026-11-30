@@ -742,9 +742,20 @@ def probe(world, cid):
         if rng.random() < 0.3 + sharp / 2:
             found.append(e)
     talked = [w_ for w_ in cs["witnesses"] if w_["stance"] in ("소문", "고발") or (w_["stance"] == "침묵" and rng.random() < 0.15)]
-    facts.append(f"{calendar.days_words(passed)} 동안 그날 일을 물으며 다녔다.")
-    if found:
-        facts.append("눈에 걸린 것: " + ", ".join(found) + ".")
+    # 두 번째·세 번째 조사는 다른 쪽으로 판다 (GPT 점검: 같은 조사 문구가 그대로 다시 나왔다)
+    n = cs["probes"]
+    days = calendar.days_words(passed)
+    facts.append(f"{days} 동안 그날 일을 물으며 다녔다." if n == 1 else
+                 f"{days} 동안, 이번에는 처음에 말을 아끼던 이웃들을 다시 찾아갔다. 그 밤에 늦게 들어온 사람, 그 뒤로 갑자기 씀씀이가 커진 사람을 물었다."
+                 if n == 2 else
+                 f"{days} 동안 마지막으로 장터와 주막을 돌며, 그 일 뒤로 낯빛이 달라진 사람을 찾았다.")
+    seen_ev = set(cs.get("found_ev") or [])
+    new_ev = [e for e in found if e not in seen_ev]
+    cs["found_ev"] = sorted(seen_ev | set(found))
+    if new_ev:
+        facts.append(("눈에 걸린 것: " if n == 1 else "새로 눈에 걸린 것: ") + ", ".join(new_ev) + ".")
+    elif found and n > 1:
+        facts.append("앞서 본 흔적(" + ", ".join(sorted(seen_ev)) + ") 말고는 새로 걸린 것이 없었다.")
     guess = None
     if talked and rng.random() < 0.5 + sharp / 3:
         w_ = rng.choice(talked)
@@ -1238,6 +1249,15 @@ def jail_resolve(world, aid):
         else:
             facts.append("둘러댄 말은 앞뒤가 맞지 않았다. 아전이 책상을 내리쳤다.")
             strength += 15
+    if aid == "j_deny":
+        # 심문이 거듭될수록 달라진다 (GPT 점검: 두 번째 부인에도 같은 글이 나왔다)
+        k = J["denials"]
+        facts.append("끝까지 아니라고 했다. 아전은 붓을 든 채 한참 말이 없더니, 그 말을 그대로 공초(供招)에 적었다." if k == 0 else
+                     "어제 한 말을 되풀이했다. 아전이 어제 받아 적은 공초를 펼쳐 놓고 한 줄씩 짚었다. "
+                     "'어제는 해 질 녘이라더니 오늘은 밤이라 하는구나.' 말 한마디 한마디가 덫이 되어 돌아왔다." if k == 1 else
+                     "세 번째 심문에는 현령이 몸소 나와 앉았다. 같은 말을 끝까지 들은 그는 붓을 내려놓았다. '더 들을 것이 없다.'")
+    if aid == "j_blame" and J["denials"] > 0 and cs.get("framed"):
+        facts.append("앞서 둘러댄 이름을 또 꺼냈다. 아전은 이번에는 대꾸도 없이 그 사람을 불러오라 일렀다.")
     if aid in ("j_deny", "j_blame"):
         J["denials"] += 1
         # 자백을 받아 내려고 고문을 하기도 한다 (한나라 법에서도 심문에 매를 썼다). 큰 죄일수록 모질다

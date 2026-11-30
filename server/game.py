@@ -1288,7 +1288,11 @@ class Game:
             if w.phase == "world" and w.part == 3:
                 cands = self._night_cands(cands)
         if scene.get("facts"):
-            scene = dict(scene, facts=_dedupe_facts(scene["facts"]))
+            facts = scene["facts"]
+            if w is not None:
+                # 자리표시('{p:126}')가 풀리지 않은 채 찍히던 것을 막는 그물: 장면에 내보내기 전에 이름으로 바꾼다
+                facts = [w.render(f) if isinstance(f, str) and "{p:" in f else f for f in facts]
+            scene = dict(scene, facts=_dedupe_facts(facts))
         narration, choices = None, None
         if settings.public_settings()["has_key"] and settings.usage_status()["blocked"]:
             self.notice = "오늘 AI 사용 한도를 넘어서 이번 장면은 기본 문장으로 보여드려요."
@@ -1471,11 +1475,26 @@ class Game:
         hop = actions.next_hop(here, dest)
         if not hop:
             raise GameError("그 고을로 가는 길을 찾지 못했어요.")
-        w.flags["route_to"] = dest
         from engine.world import josa
         label = (f"{josa(REGIONS[dest]['name'], '을/를')} 향해 길을 떠난다" + (f" ({josa(REGIONS[hop]['name'], '을/를')} 거쳐)" if hop != dest else ""))
+        # 떠나지 못하면(AI 하루 한도 등) 보던 장면과 선택지를 그대로 돌려놓는다
+        # (GPT 점검: 한도에 걸린 채 지도로 고을을 고르면 선택지 5개가 '이동' 1개로 바뀐 채 남던 것)
+        saved_current, saved_route = self.current, w.flags.get("route_to")
+        w.flags["route_to"] = dest
         self.current = {"narration": "", "choices": [{"id": f"route:{hop}", "text": label}], "scene_type": "routine", "title": "", "timer": None}
-        return self.choose(0)
+        try:
+            view = self.choose(0)
+        except Exception:
+            self.current = saved_current
+            w.flags["route_to"] = saved_route
+            raise
+        if view.get("limit_reached"):
+            self.current = saved_current
+            if saved_route is None:
+                w.flags.pop("route_to", None)
+            else:
+                w.flags["route_to"] = saved_route
+        return view
 
     def answer_quiz(self, answers):
         """9단계: Java 문제의 답을 받아 채점하고, 그 결과대로 골랐던 행동을 이어서 처리한다."""

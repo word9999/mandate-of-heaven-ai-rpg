@@ -291,7 +291,9 @@ def _depart(world):
                       {"date": D(185, 2, 10), "dest": "jungsan"}]
     text = "의용군이 깃발을 앞세우고 탁현을 떠났다. 귀 큰 젊은이와 붉은 얼굴의 장수, 범 수염의 사내가 맨 앞에 섰다."
     if members:
-        text += " 고을 사람 " + ", ".join(f"{{p:{m['id']}}}" for m in members[:5]) + "도 그 뒤를 따랐다."
+        # 소식 글은 자리표시를 풀지 않고 보여 주는 길이 있어 '{p:126}'이 그대로 찍혔다: 여기서 이름으로 바꿔 둔다
+        names = list(dict.fromkeys(world.display_name(m["id"]) for m in members[:5]))
+        text += " 고을 사람 " + ", ".join(names) + "도 그 뒤를 따랐다."
     return (text, "탁현 의용군이 청주를 구하러 간다더라.")
 
 
