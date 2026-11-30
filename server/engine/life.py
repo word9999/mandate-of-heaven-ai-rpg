@@ -780,7 +780,7 @@ def _match_resolve(world, aid):
         world.advance_parts(1)
         r = world.rel(p["id"], c["id"])
         r["met"] = True
-        facts.append(f"매파를 따라 그 집 담장 너머로, 우물가에 나온 {'규수' if c['gender'] == 'female' else '신랑감'}를 먼발치에서 보았다.")
+        facts.append(f"매파를 따라 그 집 담장 너머로, 우물가에 나온 {josa('규수' if c['gender'] == 'female' else '신랑감', '을/를')} 먼발치에서 보았다.")
         return {"scene_type": "first_meeting", "facts": facts, "focus_npc": c["id"]}
     if aid == "v_match_ask":
         v["asked2"] = True
@@ -1934,8 +1934,9 @@ def world_candidates(world):
             and wife.get("location") == p.get("location") and p["wealth"] >= 300:
         out.append({"id": "life_midwife", "label": "솜씨 좋은 산파를 미리 불러 둔다 (300전)", "hint": "해산에 대비한다"})
     sp = world.characters.get(p.get("spouse")) if p.get("spouse") else None
-    if sp and sp["alive"] and sp.get("location") == p.get("location") and not world.talking_to:
-        out.append({"id": "life_spouse", "label": f"{'아내' if sp['gender'] == 'female' else '남편'}와 오붓하게 하루를 보낸다",
+    # 점검: '아내와 오붓하게 하루를 보낸다'가 혼인한 뒤 거의 매 장면에 떴다 — 함께 보낸 지 열흘이 안 됐으면 띄우지 않는다
+    if sp and sp["alive"] and sp.get("location") == p.get("location") and not world.talking_to             and world.date - p.get("spouse_day", -10 ** 6) >= 10:
+        out.append({"id": "life_spouse", "label": f"{josa('아내' if sp['gender'] == 'female' else '남편', '과/와')} 오붓하게 하루를 보낸다",
                     "hint": "하루. 부부의 정이 깊어진다"})
     out += raise_candidates(world)
     if not p.get("spouse") and adult(world, p) and world.age_of(p["id"]) >= 17 and not ensure(world).get("wedding") \
@@ -1972,6 +1973,7 @@ def world_action(world, aid):
         world.advance_parts(1)
         return {"scene_type": "routine", "facts": facts}
     if aid == "life_spouse":
+        world.player["spouse_day"] = world.date
         from engine.simulation import pass_days
         sp = world.characters[p["spouse"]]
         pass_days(world, 1)

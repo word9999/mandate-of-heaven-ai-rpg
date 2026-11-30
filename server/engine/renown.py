@@ -194,9 +194,15 @@ def daily(world, day):
             world.adjust(f["id"], p["id"], affection=10, respect=10)
             world.rel(p["id"], f["id"])["met"] = True
             place = REGIONS.get(ds[0]["origin"], {}).get("name", "그")
-            world.witnessed.append({"text": f"{josa(world.display_name(f['id']), '이/가')} 쭈뼛거리며 다가오더니 넙죽 절을 했다. "
-                                            f"'{place} 싸움 이야기를 들었습니다. 정말 그 일을 하신 분이 맞습니까?' "
-                                            "대답을 기다리는 눈이 반짝이고 있었다. 당신의 걸음걸이며 손을 몰래 흉내 내는 것 같았다."})
+            # 점검: 며칠 새 둘이 찾아오면 같은 말이 한 장면에 두 번 나왔다 — 말을 여럿 두고 돌려 쓴다
+            fn = josa(world.display_name(f["id"]), "이/가")
+            world.witnessed.append({"text": rng.choice([
+                f"{fn} 쭈뼛거리며 다가오더니 넙죽 절을 했다. '{place} 싸움 이야기를 들었습니다. 정말 그 일을 하신 분이 맞습니까?' "
+                "대답을 기다리는 눈이 반짝이고 있었다. 당신의 걸음걸이며 손을 몰래 흉내 내는 것 같았다.",
+                f"{fn} 한참 먼발치에서 서성이다가 용기를 낸 듯 다가왔다. '{place}에서 적을 베셨다는 분이 맞지요? 저도 언젠가 그렇게…' "
+                "말끝을 흐리며 얼굴이 붉어졌다.",
+                f"{fn} 길을 막아서더니 두 손을 모았다. '{place} 싸움 이야기가 이 고을까지 들렸습니다. 한 수만 가르쳐 주십시오.' "
+                "눈빛이 지나치게 진지해서 웃어넘기기도 어려웠다."])})
     foes = [c for c in people if is_enemy(world, c, ds[0])]
     if foes and day - last.get("foe", -999) >= 30 and rng.random() < 0.05:
         f = rng.choice(foes)

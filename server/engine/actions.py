@@ -386,7 +386,7 @@ def next_hop(src, dest):
 
 
 ONCE_A_DAY = ("c_news", "c_flatter", "c_self", "c_worry", "c_work", "c_greet", "c_yt_talk", "c_discord", "c_read", "c_charm",
-              "c_gift", "c_provoke", "c_spouse", "c_collect")  # 점검: 돈 건네기·시비·살림 이야기를 같은 날 같은 사람에게 거듭하던 것
+              "c_gift", "c_provoke", "c_spouse", "c_collect", "c_court")  # 점검: 돈 건네기·시비·살림 이야기를 같은 날 같은 사람에게 거듭하던 것
 
 
 def _used_today(world, r):

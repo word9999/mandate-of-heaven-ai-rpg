@@ -44,9 +44,8 @@
         <label>성 <input id="f-surname" maxlength="2" placeholder="예: 진"></label>
         <label>이름 <input id="f-given" maxlength="2" placeholder="예: 율"></label>
         <label>자(字) <input id="f-courtesy" maxlength="3" placeholder="없어도 됨"></label>
-        <label>성별
-          <select id="f-gender"><option value="male">남</option><option value="female">여</option></select>
-        </label>
+        <!-- 주인공은 남자만 (2026-11-30 사용자 결정). 외모 고르기 코드가 이 값을 읽으므로 숨겨 둔다 -->
+        <select id="f-gender" hidden><option value="male">남</option></select>
       </div>
       <div class="row">
         <label class="grow">태어난 곳 <select id="f-region"></select></label>

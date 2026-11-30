@@ -225,15 +225,29 @@ def _wrong_numbers(text, facts, world=None):
     import re
     if not text:
         return []
-    known = set(re.findall(r"\d[\d,]*", " ".join(facts or [])))
+    known = set(re.findall(r"\d[\d,]*(?:\.\d+)?", " ".join(facts or [])))  # '1.3곡'처럼 소수도
     known = {k.replace(",", "") for k in known}
     if world is not None and world.player:
         known.add(str(world.player.get("wealth", "")))
+    # 사실의 값끼리 더하거나 곱한 값(값 × 수량, 두 값의 합)은 AI가 셈한 것이니 지어낸 값으로 보지 않는다
+    nums = []
+    for k in known:
+        try:
+            nums.append(float(k))
+        except ValueError:
+            pass
+    nums = nums[:40]
+    derived = set()
+    for i, x in enumerate(nums):
+        for y in nums[i:]:
+            for v in (x * y, x + y, abs(x - y)):
+                derived.add(int(round(v)))
     out = []
     for m in re.finditer(r"(\d[\d,]*)\s?전", _unquoted(text) + " " + " ".join(re.findall(r"[\"“'‘]([^\"”'’]*)[\"”'’]", text))):
         n = m.group(1).replace(",", "")
-        if n not in known and m.group(0) not in out:
-            out.append(m.group(0))
+        if n in known or (n.isdigit() and (int(n) <= 10 or int(n) in derived)) or m.group(0) in out:
+            continue
+        out.append(m.group(0))
     return out
 
 
@@ -1129,6 +1143,8 @@ class Game:
                     r["greeted_on"] = w.date
                 if line and r.get("seen"):
                     paras.append(f"{josa(name, '이/가')} 말했다. {line}")
+        # 점검: 두 사람의 생김새를 그리다 '머리는 상투를 틀고 책(幘)을 썼다.'가 한 장면에 두 번 — 같은 문장은 한 번만
+        paras = _dedupe_facts([p for p in paras if p])
         return "\n\n".join(p for p in paras if p)
 
     IMPORTANT_TYPES = ("battle", "battle_end", "duel", "spar", "siege", "sack", "death", "world_entry", "jail", "crime", "hideout", "news")
@@ -1276,7 +1292,10 @@ class Game:
                 kin_bad = _kin_wrong(w, narration or "")
                 if kin_bad and not bad:
                     bad = "식구에게 엉뚱한 이름을 붙였다(" + ", ".join(x for x, _ in kin_bad) + "). 식구는 호칭('아버지' 등)으로만 부를 것"
-                if not bad:
+                # 집에 있을 때는 식구가 곁에 있는 것이 자연스럽다 ('번 돈을 아버지 앞에 내려놓았다'를 잘못 잡던 것).
+                # 장터·저잣거리·주막·군영·객지처럼 식구가 없을 자리에서만 본다
+                away = (p_ := w.player).get("army") or (p_.get("location") and p_.get("location") != p_.get("home")) or                     ((w.flags.get("spot") or {}).get("name", "") not in ("", "집", "집 밭") and w.date - (w.flags.get("spot") or {}).get("date", -99) <= 1)
+                if not bad and away:
                     ghost = _absent_kin(w, narration or "", self._scene_npcs(scene), scene.get("facts", []))
                     if ghost:
                         bad = "이 자리에 없는 식구(" + ", ".join(ghost) + ")를 장면에 등장시켰다. [등장 인물]과 [사실]에 있는 사람만 쓸 것"

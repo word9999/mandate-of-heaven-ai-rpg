@@ -82,8 +82,8 @@ def validate(spec):
         raise CreationError("성과 이름을 모두 적어주세요.")
     if len(surname) > 2 or len(given) > 2:
         raise CreationError("성은 두 글자, 이름은 두 글자까지 쓸 수 있어요.")
-    if spec.get("gender") not in ("male", "female"):
-        raise CreationError("성별을 골라주세요.")
+    # 주인공은 남자만 (2026-11-30 사용자 결정: 여자 주인공 길은 준비되지 않아 뺀다). 무엇이 오든 남자로 만든다
+    spec["gender"] = "male"
     if spec.get("region") not in REGIONS:
         raise CreationError("출생 지역을 골라주세요.")
     if spec.get("family_type") not in FAMILY_TYPES:
