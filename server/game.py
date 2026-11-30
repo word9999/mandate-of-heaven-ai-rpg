@@ -1269,8 +1269,23 @@ class Game:
                 c["label"] = c["label"].replace(nm, f"{nm}({tag})", 1)
         return cands
 
+    def _night_ok_talk(self, cid):
+        """한밤에 말을 걸 수 있는 사람: 한집 식구, 그리고 주막에 앉아 있을 때 주막 사람.
+        (점검: 한 밤에 장사꾼·아전·약초 캐는 아낙 등 마을 사람 열 명과 차례로 이야기하고,
+        그날 밤 산 모임에 간 벗과도 이야기가 되던 것)"""
+        w = self.world
+        try:
+            ch = w.characters[int(cid[5:])]
+        except (ValueError, KeyError):
+            return False
+        if (ch.get("family") or {}).get("of_player") or ch["id"] == w.player.get("spouse"):
+            return True
+        spot = (w.flags.get("spot") or {})
+        return spot.get("name") == "주막 안" and w.date - spot.get("date", -99) <= 1 and "주막" in (ch.get("title") or "")
+
     def _night_cands(self, cands):
-        out = [c for c in cands if not c["id"].startswith(self.NIGHT_OFF)]
+        out = [c for c in cands if not c["id"].startswith(self.NIGHT_OFF)
+               and not (c["id"].startswith("talk:") and not self._night_ok_talk(c["id"]))]
         if len(out) < 2:
             return cands
         for c in out:

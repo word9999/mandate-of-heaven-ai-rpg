@@ -256,7 +256,7 @@ def world_candidates(world):
     out.append({"id": "wait365", "label": "한 해 동안 조용히 살아간다", "hint": "일 년이 흐른다. 중요한 일이 생기면 멈춘다."})
     for nb, days in region["neighbors"].items():
         r = REGIONS[nb]
-        out.append({"id": f"travel:{nb}", "label": f"{r['province']} {josa(r['name'], '으로/로')} 길을 떠난다 (걸어서 {days}일 남짓)",
+        out.append({"id": f"travel:{nb}", "label": f"{r['province']} {josa(r['name'], '으로/로')} 길을 떠난다 (걸어서 {calendar.days_words(days)} 남짓)",
                     "hint": f"{days}일 이동. 길에서 무슨 일이 생길 수 있다."})
     # 지도에서 정한 먼 목적지가 있으면, 그쪽으로 가는 다음 고을을 늘 선택지에 남긴다
     goal = world.flags.get("route_to")
@@ -1288,10 +1288,19 @@ def _bio_pool(world, npc):
     """그 사람의 나이·성별·처지에 맞는 사연만 (스무 살 아우가 '아내를 잃고 자식을 키웠다'고 하지 않게)."""
     age = world.age_of(npc["id"])
     fam = npc.get("family", {}).get("of_player")
-    out = ["언젠가 낙양 구경을 하는 것이 소원이다", "글을 몰라 늘 손해를 본다고 투덜댄다", "태평도의 부적 물로 병을 고쳤다고 믿는다"]
+    # 점검: 호족 집안 아버지가 '빚에 쪼들려 밤잠을 설친다'고 하던 것 — 넉넉한 집안·글 아는 집안에는 맞지 않는 사연을 뺀다
+    rich = npc.get("family_type") in ("호족", "명문") or npc.get("wealth", 0) >= 5000
+    lettered = npc.get("family_type") in ("명문", "호족") or npc.get("attributes", {}).get("지력", 0) >= 70
+    out = ["언젠가 낙양 구경을 하는 것이 소원이다", "태평도의 부적 물로 병을 고쳤다고 믿는다"]
+    if not lettered:
+        out.append("글을 몰라 늘 손해를 본다고 투덜댄다")
+    if rich:
+        out += ["난리가 나면 곳간부터 털릴까 봐 밤잠을 설친다", "소작인들 눈빛이 예전 같지 않다고 걱정한다"]
+    if fam in ("아버지", "어머니", "할아버지", "할머니"):
+        out += ["젊어서 고생해 일군 살림을 자식 대에 지킬 수 있을지 그것만 걱정이다", "자식 혼사 이야기만 나오면 말이 길어진다"]
     if not fam:
         out += ["고향은 다른 고을인데 난리를 피해 흘러왔다", "이 고을 호족 집안과 먼 친척이라고 자랑한다"]
-    if age >= 20:
+    if age >= 20 and not rich:
         out.append("빚에 쪼들려 밤잠을 설친다")
     if age >= 30 and not fam:
         out.append("젊었을 적 협객 흉내를 내다 관아에 끌려간 적이 있다")
@@ -1471,7 +1480,10 @@ def resolve_conversation(world, action_id):
     elif action_id == "c_self":
         if r_np["trust"] >= 10 or _roll(world, _charm_p(world, npc)):
             bio = _spoken_bio(npc["bio"]) if npc.get("historical") else _ensure_bio(world, npc)
-            facts.append(f"{josa(name, '이/가')} 자기 이야기를 털어놓았다: {bio}" if bio else
+            import re as _re
+            # '이웃. 아들이 관군에…'처럼 앞에 붙은 신분 꼬리표를 떼고 이야기만 (점검: '털어놓았다: 이웃.'이 어색했다)
+            bio = _re.sub(r"^\s*[가-힣 ]{1,6}\.\s*", "", bio or "") if bio and not npc.get("historical") else bio
+            facts.append(f"{josa(name, '이/가')} 자기 이야기를 털어놓았다. {bio}" if bio else
                          f"{josa(name, '이/가')} 고향과 집안 이야기를 조금 들려주었다.")
             world.adjust(nid, p["id"], trust=3, affection=2)
             _set_expr(npc, "먼 곳을 보는 듯한 얼굴", world, "제 이야기를 털어놓음")
@@ -1616,6 +1628,9 @@ def resolve_conversation(world, action_id):
                 facts.append(f"{name}의 주먹에 나가떨어졌다. 입안에 피 맛이 돌았다.")
             world.log_event("brawl", [p["id"], nid], facts, cause="플레이어의 시비")
             _set_expr(npc, "분노로 일그러진 얼굴", world, "시비 끝의 주먹다짐")
+            # 주먹다짐 끝에 '일거리나 도움을 청한다'가 이어서 뜨던 것: 싸운 뒤에는 이야기가 끝난다
+            facts.append(f"{josa(name, '은/는')} 침을 뱉고 돌아섰다. 구경꾼들이 흩어졌다.")
+            world.talking_to = None
         else:
             facts.append(f"{josa(name, '은/는')} 얼굴을 붉혔지만 싸움을 피하고 자리를 떴다.")
             _set_expr(npc, "굴욕을 삼키는 얼굴", world, "시비를 당함")
