@@ -160,6 +160,63 @@ def childhood_outcome(world, opt_id):
 
 # ------------------------------------------------------------ 184년 봄의 첫 사건
 
+# 농민 집안: 벗이 뒷산 모임에 가자고 찾아오는 모습 (판마다 하나)
+FRIEND_VISIT = (
+    ["새벽에 사립문을 두드린 것은 어릴 적 벗 {fi}. 품속에서 누런 두건 한 자락을 꺼내 보이며 목소리를 낮추었다.",
+     "'오늘 밤 뒷산에 큰스승께서 오신다. 너도 가자. 가서 듣기만 해도 돼.' {fe} 대답을 기다리지 않고 당신 소매를 한 번 잡았다 놓았다. "
+     "어깨 너머로, 마을 장정 몇이 어둑한 산길로 들어가는 것이 보였다."],
+    ["저물녘 밭둑에서 쟁기를 씻는데 {fg} 다가와 옆에 쪼그려 앉았다. 한참 흙만 만지작거리다 입을 열었다.",
+     "'너, 아직도 이렇게 살 거냐. 오늘 밤 뒷산에 와 봐. 거기 가면 사람들이 달라. 배곯는 얘기를 해도 아무도 웃지 않아.' "
+     "{fe} 소맷부리 안쪽을 슬쩍 보여 주었다. 누런 천이 꿰매어져 있었다."],
+    ["우물가에서 물동이를 지는데 {fg} 뒤따라와 낮게 불렀다. 낯빛이 며칠 사이 더 핼쑥했다.",
+     "'오늘 밤이야. 뒷산 너머 서낭당 터. 큰스승이 직접 부적을 내려 주신대.' 눈만은 이상하게 번들거렸다. "
+     "'너한테만 말하는 거다. 우리 같은 놈들한테도 차례가 온대.'"],
+)
+
+# 벗이 태평도에 빠진 까닭 (모임에서 물으면 털어놓는다)
+FRIEND_WHY = (
+    ("지난가을 소작료를 다 못 냈다. 아전이 그 아버지를 관아 마당에 엎어 놓고 곤장을 쳤다. 그 뒤로 아버지는 다리를 절고, 밭은 지주가 거두어 갔다.",
+     "'곤장 맞는 아버지를 보면서 나는 아무것도 못 했어. 여기 오면… 그때 그 아전 놈 얼굴을 다시 볼 수 있을 것 같아.'"),
+    ("지난겨울 어린 누이를 잃었다. 쌀 한 됫박이 없어서였다. 묻을 땅도 없어 산기슭에 돌을 쌓았다.",
+     "'도인이 그러더라. 하늘이 바뀌면 다시는 아이를 굶겨 보내는 일이 없대. 거짓말이라도 좋아. 나는 그 말이 듣고 싶었어.'"),
+    ("빚 삼천 전 때문에 집안 논 세 무를 고리대금업자에게 넘겼다. 올해부터는 제 논을 남의 논으로 부친다.",
+     "'빚 문서를 태워 준대. 갑자일에 관아 곳간이랑 같이. 그거면 됐어. 나는 그거 하나면 돼.'"),
+)
+
+# 도인이 나누는 말 (판마다 하나)
+SERMON = (
+    "'푸른 하늘은 이미 죽었다. 누런 하늘이 선다. 갑자일에 서른여섯 방이 한꺼번에 일어난다. 그날 관아를 치고 곳간을 열어라.'",
+    "'병든 자는 머리를 조아려 지은 죄를 고하라. 부적 물을 마시면 병이 낫고, 큰스승을 따르면 굶주림이 끝난다. 갑자일이 그날이다.'",
+    "'벼슬은 돈으로 사고팔고, 너희는 그 돈을 대느라 굶는다. 하늘이 그것을 보았다. 갑자일에 누런 두건을 두르고 일어서라.'",
+)
+
+# 모임에서 도인이 맡기는 일: (능력, 선택지, 맡았을 때 사실, 잘됐을 때, 못됐을 때)
+TASKS = (
+    ("무력", "갑자일에 관아 곳간 문을 부술 장정 패에 이름을 올린다",
+     "도인이 당신 팔뚝을 한 번 쥐어 보더니 고개를 끄덕였다. 갑자일 새벽, 관아 곳간 문을 부술 장정 열둘 가운데 하나로 이름이 적혔다. 이틀 밤을 뒷산 숯막에서 몽둥이를 다듬고 문 부수는 차례를 맞추었다.",
+     "장정들 사이에서 당신이 앞줄에 서게 되었다. 우두머리가 '네 어깨면 문짝 하나는 넉넉하겠다' 하고 웃었다.",
+     "숯막에서 손발을 맞추다 몽둥이에 손등을 찧었다. 우두머리는 당신을 뒷줄로 돌렸다."),
+    ("매력", "갑자일 전까지 이웃 장정 다섯을 모아 오겠다고 나선다",
+     "도인이 당신에게 누런 천 다섯 자락을 내주었다. '믿을 만한 사람에게만 건네라. 입이 가벼운 자는 우리 모두를 죽인다.' 이틀 동안 이웃 장정들을 하나씩 따로 만났다.",
+     "다섯 가운데 넷이 두건을 받았다. 한 사람은 받지 않았지만, 입을 다물겠다고 했다.",
+     "둘만 두건을 받았다. 한 사람은 듣자마자 얼굴이 하얘져 문을 닫았다. 그 집 앞을 지날 때마다 등이 서늘했다."),
+    ("지력", "관아 곳간을 지키는 군졸들의 교대 시각을 알아 오겠다고 한다",
+     "도인이 눈을 가늘게 뜨고 당신을 보았다. '사람을 많이 모으는 것보다 그게 더 귀하다.' 이틀 동안 장 보러 가는 척 관아 담 밖을 오가며 북소리와 군졸들의 발소리를 셌다.",
+     "해 질 녘과 삼경, 두 번 갈린다는 것을 알아냈다. 삼경 교대 때 문이 한참 비었다. 도인이 당신 어깨를 두드렸다.",
+     "사흘째 같은 자리를 서성이다 늙은 군졸과 눈이 마주쳤다. 군졸은 아무 말 없이 오래 당신을 보았다. 알아낸 것은 반쪽뿐이었다."),
+    ("", "산 너머 마을로 부적과 두건 꾸러미를 나르겠다고 한다",
+     "도인이 볏짚으로 싼 꾸러미 하나를 내주었다. 안에는 부적 뭉치와 누런 두건이 들어 있었다. 이틀 동안 나무 짐 속에 꾸러미를 숨겨 산 너머 마을을 다녀왔다.",
+     "산 너머 마을 도인이 꾸러미를 받고 말없이 당신 손을 잡았다. 그 마을에서도 갑자일을 기다리는 사람이 수십이었다.",
+     "고갯마루에서 순찰 도는 정장(亭長)을 만나 나무 짐을 뒤져 보일 뻔했다. 나뭇짐을 내던지고 숲으로 돌아 겨우 닿았다. 꾸러미 반은 잃었다."),
+)
+
+TASK_OFFER = {
+    "무력": "'팔뚝이 쓸 만하구나. 갑자일 새벽, 관아 곳간 문을 부술 장정이 모자란다. 앞줄에 설 수 있겠느냐.'",
+    "매력": "'네 말이면 이웃들이 귀를 기울이겠구나. 믿을 만한 장정 다섯만 데려오너라. 입 가벼운 자는 안 된다.'",
+    "지력": "'눈이 밝구나. 관아 곳간을 지키는 군졸들이 언제 갈리는지 알아 올 수 있겠느냐. 사람 백보다 그게 귀하다.'",
+    "": "'산 너머 마을에 보낼 꾸러미가 있다. 부적과 두건이다. 들키면 목이 달아난다. 나르겠느냐.'",
+}
+
 SCENES = ("농민", "군인", "호족", "상인", "명문", "고아")
 YELLOW_HOME = ("georok", "hagan", "anpyeong", "cheongha", "jungsan", "sangsan", "joguk", "wigun",
                "yeongcheon", "yeonam", "namyang", "jinguk")  # 태평도가 깊이 뿌리내린 고을 (history.YELLOW_REGIONS)
@@ -170,7 +227,8 @@ def before_uprising_line(world):
     if world.player.get("home") in YELLOW_HOME:
         return ("이 고을에는 태평도가 깊이 뿌리내렸다. 도인들이 집집마다 드나들며 부적 물을 나누고, "
                 "관아는 무언가 낌새를 챈 듯 성문 단속을 부쩍 엄하게 했다.")
-    return "갑자년에 무슨 일이 난다더라 하는 수군거림이 우물가를 돈다. 아직은 다들 평소처럼 밭을 갈고 장을 본다."
+    # '갑자년에 무슨 일이 난다더라'가 장면마다 되풀이되던 것: 그 말은 벗과 도인의 입에서만 나오게 하고, 여기서는 낌새만
+    return "태평도 도인이 다녀갔다는 집이 하나둘 늘었다는 수군거림이 우물가를 돈다. 아직은 다들 평소처럼 밭을 갈고 장을 본다."
 
 
 def start(world):
@@ -189,10 +247,12 @@ def start(world):
     fn = f["name"] if f else ""
     if kind == "농민":
         world.rel(p["id"], f["id"])["seen"] = True
-        return ([f"새벽에 사립문을 두드린 것은 어릴 적 벗 {josa(fn, '이었다/였다')}. 품속에서 누런 두건 한 자락을 꺼내 보이며 목소리를 낮추었다.",
-                 f"'오늘 밤 거록에서 오신 큰스승께서 뒷산에 사람을 모으신다. 너도 가자. 세금도 빚도 없는 세상이 온대. "
-                 f"갑자년이 오면 하늘이 바뀐다고.' {fn}의 눈이 이상하게 번들거렸다. "
-                 "어깨 너머로, 마을 장정 몇이 어둑한 산길로 들어가는 것이 보였다."], f["id"])
+        # 벗이 왜 태평도에 빠졌는지 (판마다 다르다. 같은 대사가 판마다 되풀이되어 뻔하던 것)
+        why = world.rng.randrange(len(FRIEND_WHY))
+        visit = world.rng.randrange(len(FRIEND_VISIT))
+        world.flags["opening"].update({"why": why, "visit": visit})
+        return ([t.format(f=fn, fi=josa(fn, '이었다/였다'), fg=josa(fn, '이/가'), fe=josa(fn, '은/는'))
+                 for t in FRIEND_VISIT[visit]], f["id"])
     if kind == "군인":
         return ([f"아침 일찍 현 관아의 아전이 군호 집들을 돌며 명부를 읽었다. 태평도 무리가 수상하다는 말이 돌아, 현에서 순라 장정을 더 뽑는다는 것이다.",
                  f"명부에 오른 이름은 아버지 {josa(father['name'], '이었다/였다')}. 아버지는 말없이 낡은 창을 꺼내 날을 살폈다. "
@@ -208,7 +268,7 @@ def start(world):
         return (["해 질 녘, 기주 쪽으로 짐을 싣고 갔던 짐꾼 하나가 이마에 피를 흘리며 돌아왔다.",
                  "'거록 들머리에서 태평도 무리가 길목을 막고 \'하늘에 바치는 몫\'이라며 통행세를 뜯습니다. 관병은 코빼기도 안 보입니다. "
                  "수레 세 대가 묶였고, 나머지 일꾼들은 그 자리에 잡혀 있습니다.' "
-                 f"집안 밑천의 절반이 그 수레에 실려 있었다. {elder}이(가) 당신을 바라보았다.".replace(f"{elder}이(가)", josa(elder, "이/가"))], None)
+                 f"집안 밑천의 절반이 그 수레에 실려 있었다. {josa(elder, '이/가')} 당신을 바라보았다.".replace(f"{josa(elder, '이/가')}", josa(elder, "이/가"))], None)
     if kind == "명문":
         return (["글을 배운 스승에게서 편지가 왔다. 군의 태수가 글 읽는 젊은이를 군리(郡吏)로 쓰려 하니 천거하겠다는 것이었다.",
                  "'세상이 어지러워질 조짐이 있다. 이런 때일수록 관아에 몸을 두고 일을 배워 두는 것이 좋다.' "
@@ -230,12 +290,35 @@ def _elder(world):
     return "집안 어른"
 
 
+def _task(world):
+    """도인이 맡기는 일: 주인공이 가장 잘하는 쪽 (무력·매력·지력 가운데 60 넘는 것), 없으면 꾸러미 나르기."""
+    # 184년 첫머리의 능력치는 아직 낮다(재능 75라도 지금은 45쯤). 그래서 셋 가운데 두드러진 쪽을 본다
+    at = world.player["attributes"]
+    three = ("무력", "매력", "지력")
+    best = max(three, key=lambda s: at.get(s, 0))
+    rest = [at.get(s, 0) for s in three if s != best]
+    if at.get(best, 0) >= 40 and at.get(best, 0) >= max(rest) + 8:
+        return next(t for t in TASKS if t[0] == best)
+    return TASKS[-1]
+
+
+def _meeting_candidates(world, o, fn):
+    out = [{"id": "op_m_task", "label": _task(world)[1], "hint": "갑자일까지 이틀"}]
+    if not o.get("asked"):
+        out.append({"id": "op_m_ask", "label": f"모임이 흩어질 때 {fn}에게 어쩌다 여기까지 왔는지 묻는다", "hint": "벗의 속사정"})
+    out.append({"id": "op_m_watch", "label": "맡을 일은 사양하고, 뒷줄에서 지켜보기만 하다 산을 내려온다", "hint": "두건은 품는다"})
+    out.append({"id": "op_m_slip", "label": "부적 물은 마신 척만 하고, 사람들이 이마를 찧는 틈에 슬그머니 빠져나온다", "hint": "발을 뺀다"})
+    return [dict(c, hint=c["hint"]) for c in out]
+
+
 def candidates(world):
     o = world.flags.get("opening") or {}
     k = o.get("kind")
     f = pal(world, "friend")
     fn = f["name"] if f else "벗"
     elder = _elder(world)
+    if k == "농민" and o.get("stage") == "meeting":
+        return _meeting_candidates(world, o, fn)
     opts = {
         "농민": [("op_follow", f"{josa(fn, '을/를')} 따라 뒷산 모임에 간다"),
                 ("op_stop", f"{fn}의 소매를 붙잡고 가지 말라고 말린다"),
@@ -282,6 +365,62 @@ def _yellow(world, cid=None, place_hint=True):
                          world.date_text(False))
 
 
+def _meeting_resolve(world, aid, o, f):
+    """뒷산 모임 한가운데의 선택."""
+    from engine.simulation import pass_days
+    p = world.player
+    fn = f["name"]
+    facts = []
+    if aid == "op_m_ask":
+        o["asked"] = True
+        why, line = FRIEND_WHY[o.get("why", 0) % len(FRIEND_WHY)]
+        world.adjust(f["id"], p["id"], affection=4, trust=4)
+        facts += [f"사람들이 흩어지기 시작할 무렵, {josa(fn, '을/를')} 바위 뒤로 끌고 가 물었다. 어쩌다 여기까지 왔느냐고.",
+                  f"{josa(fn, '은/는')} 한참 횃불만 보다가 입을 열었다. {why}",
+                  line,
+                  "도인이 다시 이쪽을 돌아보았다. 아직 당신의 대답을 기다리고 있었다."]
+        world.log_event("opening", [p["id"]], [f"뒷산 모임: {aid}"], visibility="private")
+        return {"scene_type": "conversation", "facts": facts, "focus_npc": f["id"]}
+    if aid == "op_m_task":
+        stat, label, start_t, ok_t, bad_t = _task(world)
+        _yellow(world)
+        world.rel(p["id"], f["id"])["types"].append("동지")
+        world.adjust(f["id"], p["id"], affection=8, trust=8)
+        facts.append(start_t)
+        _end(world)  # 이틀을 흘리는 사이 다른 일이 생기면 그 일의 단계가 이어받는다 (아래에서 덮어쓰지 않게 먼저 끝낸다)
+        pass_days(world, 2)
+        # 184년 첫머리 능력치는 40~50쯤: 잘하는 일을 맡았으면 열에 일곱쯤 잘 풀린다
+        score = (p["attributes"].get(stat, 40) + 15 if stat else 50) + world.rng.randrange(-20, 21)
+        ok = score >= 50
+        facts.append(ok_t if ok else bad_t)
+        o["task"] = {"stat": stat or "없음", "ok": ok}
+        world.flags["yellow_task"] = {"label": label, "ok": ok, "date": world.date}
+        if stat:
+            p["exp"][stat] = p["exp"].get(stat, 0) + 6
+        world.add_chronicle(f"{josa(fn, '과/와')} 함께 태평도의 밤 모임에 들어 두건을 받고, 갑자일을 앞두고 맡은 일을 했다.")
+    elif aid == "op_m_watch":
+        _yellow(world)
+        world.rel(p["id"], f["id"])["types"].append("동지")
+        facts += [f"맡을 일은 사양했다. 도인은 더 묻지 않고 다음 사람에게로 갔다. {josa(fn, '이/가')} 서운한 듯 당신을 한 번 보았다.",
+                  "산을 내려오는 길에 품 안의 누런 천이 자꾸 손에 걸렸다. 아직 아무 일도 하지 않았는데, 이미 무언가에 발을 들인 기분이었다."]
+        world.add_chronicle(f"{josa(fn, '과/와')} 함께 태평도의 밤 모임에 가 두건을 받았다.")
+    else:  # op_m_slip
+        world.adjust(f["id"], p["id"], affection=-6, trust=-8)
+        facts += ["동이가 돌아왔을 때 입술만 적시고 넘겼다. 사람들이 땅에 이마를 찧는 사이, 횃불 그늘을 따라 뒷걸음질 쳐 산길로 빠져나왔다.",
+                  f"한참 내려와 돌아보니 산마루의 불빛이 점처럼 흔들렸다. 내일 {josa(fn, '을/를')} 어떤 얼굴로 볼지 막막했다."]
+    if world.flags.get("opening"):
+        _end(world)
+    if aid != "op_m_task":
+        world.flags["hold_time"] = 1  # 산을 내려온 밤: 다음 장면에 '한 달 지낸다' 같은 것은 띄우지 않는다
+    world.log_event("opening", [p["id"]], [f"뒷산 모임: {aid}"], visibility="private")
+    sc = {"scene_type": "routine", "facts": facts, "focus_npc": f["id"] if aid != "op_m_slip" else None}
+    if aid == "op_m_task":
+        # 이틀 동안 맡은 일을 한 장면 (AI가 앞 장면의 고백만 이어 쓰고 일한 이틀을 빼먹던 것)
+        sc["scene_type"] = "time_skip"
+        sc["must_show"] = [f"이틀 동안 맡은 일을 한 과정: {facts[0]}", f"그 결과: {facts[1]}"]
+    return sc
+
+
 def resolve(world, aid):
     o = world.flags.get("opening") or {}
     k = o.get("kind")
@@ -295,20 +434,31 @@ def resolve(world, aid):
     head = economy.home_head(world)
     facts = []
     focus = None
+    if k == "농민" and o.get("stage") == "meeting":
+        return _meeting_resolve(world, aid, o, f)  # 모임 한가운데: 같은 밤이라 때를 넘기지 않는다
     world.advance_parts(2)
 
     if k == "농민":
         fn = f["name"]
         focus = f["id"]
         if aid == "op_follow":
-            _yellow(world)
             _yellow(world, f["id"])
-            world.rel(p["id"], f["id"])["types"].append("동지")
-            world.adjust(f["id"], p["id"], affection=10, trust=10)
-            facts += [f"그날 밤 {josa(fn, '을/를')} 따라 뒷산에 올랐다. 횃불 몇 개 아래 백여 명이 모여 있었다. 거록에서 왔다는 도인이 부적 태운 물을 돌리며 말했다.",
-                      "'갑자일에 서른여섯 방이 한꺼번에 일어난다. 그날 관아를 치고 곳간을 열어라.' 사람들은 물을 마시고 땅에 이마를 찧었다.",
-                      f"당신도 그 물을 마셨다. {josa(fn, '이/가')} 당신 손에 두건을 쥐여 주며 웃었다. 이제 돌이킬 수 없는 길이다."]
-            world.add_chronicle(f"{josa(fn, '과/와')} 함께 태평도의 밤 모임에 들어 두건을 받았다.")
+            world.adjust(f["id"], p["id"], affection=6, trust=6)
+            # 모임은 한 장면으로 끝내지 않는다: 도인의 말 → (벗의 속사정) → 맡기는 일까지 이어진다
+            # (항연 판: 모임이 한 문단으로 끝나고, 그 뒤 세 장면 동안 벗과 말없이 마주 보기만 했다)
+            o["stage"] = "meeting"
+            sermon = SERMON[world.rng.randrange(len(SERMON))]
+            task = _task(world)
+            facts += [f"그날 밤 {josa(fn, '을/를')} 따라 뒷산에 올랐다. 무너진 서낭당 터에 횃불 몇 개가 꽂혀 있고, 백여 명이 웅크리고 앉아 있었다. "
+                      "아는 얼굴이 절반이었다. 대장간 집 둘째, 품팔이 노인, 지난해 아들을 잃은 과부.",
+                      f"누런 옷을 입은 도인이 부적 태운 물이 든 동이를 돌리며 말했다. {sermon}",
+                      f"사람들은 물을 마시고 땅에 이마를 찧었다. {josa(fn, '이/가')} 당신 옆구리를 찔렀다. 당신 차례였다.",
+                      "물을 돌리던 도인이 사람들을 하나씩 불러 일을 나누어 주기 시작했다. 당신 앞에 와 멈춘 도인이 당신을 위아래로 훑었다.",
+                      TASK_OFFER[task[0]]]
+            world.log_event("opening", [p["id"]], [f"첫 사건({k}): {aid}"], visibility="private")
+            return {"scene_type": "routine", "facts": facts, "focus_npc": focus,
+                    "must_show": [f"도인의 말: {sermon}",
+                                  f"본문 끝: 도인이 당신 앞에 멈춰 일을 맡기려 한다. {TASK_OFFER[task[0]]}"]}
         elif aid == "op_stop":
             ok = rng.random() < 0.25 + at["매력"] / 250 + world.rel(f["id"], p["id"])["affection"] / 200
             if ok:

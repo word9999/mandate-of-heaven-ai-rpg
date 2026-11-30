@@ -243,7 +243,7 @@ def daily(world, day):
                 if here:
                     world.witnessed.append({"text": f"{josa(world.display_name(k['id']), '이/가')} 길에서 당신을 한참 노려보았다. "
                                                     f"{name}에게 무슨 일이 있었는지 알아챈 눈치였다. 주먹을 쥔 손등에 핏줄이 섰다."})
-                world.log_event("kin_knows", [k["id"], v["id"], p["id"]], [f"[진실] {{p:{k['id']}}}이(가) {{p:{v['id']}}}가 당한 일을 알아챔"],
+                world.log_event("kin_knows", [k["id"], v["id"], p["id"]], [f"[진실] {{p:{k['id']}|이/가}} {{p:{v['id']}}}가 당한 일을 알아챔"],
                                 visibility="secret", source="뒷일")
         else:
             _resolve(world, v, sh, here)
@@ -266,7 +266,7 @@ def _resolve(world, v, sh, here):
                 w_["stance"] = "고발"
                 w_["reported"] = False
         cs.setdefault("evidence", []).append(f"{v['name']}의 진술")
-        world.log_event("victim_reports", [v["id"], p["id"]], [f"{{p:{v['id']}}}이(가) 끝내 관아에 그 일을 고함"], visibility="secret", source="뒷일")
+        world.log_event("victim_reports", [v["id"], p["id"]], [f"{{p:{v['id']}|이/가}} 끝내 관아에 그 일을 고함"], visibility="secret", source="뒷일")
         if here:
             world.witnessed.append({"text": f"아침에 {josa(name, '이/가')} 관아 쪽으로 걸어가는 것을 보았다. 얼굴은 핏기가 없었지만 걸음은 흔들리지 않았다."})
         return

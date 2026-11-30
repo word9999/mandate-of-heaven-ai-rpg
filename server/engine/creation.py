@@ -103,7 +103,7 @@ def validate(spec):
             raise CreationError(f"알 수 없는 특성: {t}")
     for a, b in CONTRADICTIONS:
         if a in traits and b in traits:
-            raise CreationError(f"'{a}'와(과) '{b}'는 함께 고를 수 없어요.")
+            raise CreationError(f"'{a}'·'{b}'는 함께 고를 수 없어요.")
     for axis in PERSONALITY_AXES:
         v = int(spec.get("personality", {}).get(axis, 50))
         if not 0 <= v <= 100:

@@ -228,14 +228,14 @@ def succession(world):
         if not cands:
             from engine import military as M
             M.collapse(world, a)
-            news.append((f"{fac}은(는) 이끌 사람을 잃고 흩어졌다. 군사들은 저마다 고향으로 돌아가거나 이웃 군웅에게 몸을 맡겼다.", a.get("location")))
+            news.append((f"{josa(fac, '은/는')} 이끌 사람을 잃고 흩어졌다. 군사들은 저마다 고향으로 돌아가거나 이웃 군웅에게 몸을 맡겼다.", a.get("location")))
             continue
         best = max(cands, key=lambda c: (bool(c.get("historical")), c["attributes"]["통솔"] + c["attributes"]["매력"] // 2))
         a["commander"] = best["id"]
         best["army"] = a["id"]
         a["morale"] = max(20, a["morale"] - 15)
         news.append((f"주인을 잃은 {fac}의 무리는 {josa(best['name'], '이/가')} 거두어 이끌게 되었다.", _loc(a)))
-        world.log_event("succession", [best["id"]], [f"{{p:{best['id']}|이/가}} {fac}을(를) 이어받음"], source="연출가")
+        world.log_event("succession", [best["id"]], [f"{{p:{best['id']}|이/가}} {josa(fac, '을/를')} 이어받음"], source="연출가")
     return news
 
 
@@ -293,7 +293,7 @@ def options(world):
             strongest = max(x["troops"] for x in L.values())
             if f["troops"] < strongest * 0.6 and gf["troops"] < strongest * 0.6:
                 out.append({"kind": "truce", "actor": fac, "target": g,
-                            "desc": f"{fname(world, fac, L)}과(와) {fname(world, g, L)}이 더 큰 세력에 맞서려고 화친한다"})
+                            "desc": f"{josa(fname(world, fac, L), '과/와')} {fname(world, g, L)}이 더 큰 세력에 맞서려고 화친한다"})
         # 4) 군사를 모은다: 다스리는 땅이 먹여 살릴 수 있는 만큼만
         cap = capacity(world, fac, held)
         if f["troops"] < cap * 0.7:
@@ -310,7 +310,7 @@ def options(world):
                       and (travel_days(c.get("location") or here, _loc(gf["army"])) or 99) <= 12]
             for g in bigger[:1]:
                 out.append({"kind": "defect", "actor": fac, "target": g, "who": c["id"],
-                            "desc": f"{fname(world, fac, L)}의 {c['name']}이(가) {fname(world, g, L)}({L[g]['leader']['name']})에게 몸을 의탁한다"})
+                            "desc": f"{fname(world, fac, L)}의 {josa(c['name'], '이/가')} {fname(world, g, L)}({L[g]['leader']['name']})에게 몸을 의탁한다"})
     for i, o in enumerate(out):
         o["id"] = f"o{i + 1}"
     return out[:40]

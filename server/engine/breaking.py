@@ -87,10 +87,12 @@ def take(world):
     items = world.flags.pop("breaking", None) or []
     out = []
     news = {n["id"]: n for n in world.news}
+    seen_ids = set()
     for it in items[:3]:
         n = news.get(it["id"])
-        if not n:
+        if not n or it["id"] in seen_ids:
             continue
+        seen_ids.add(it["id"])
         text = n["distorted"] if it["distorted"] else n["text"]
         far = it.get("far")
         if it["distorted"]:
@@ -98,7 +100,8 @@ def take(world):
             continue
         who = ("말을 달려온 역참의 파발이 관아 앞에서 외쳤다" if far is not None and far >= 8 else
                "이웃 고을에서 온 장꾼들이 숨을 몰아쉬며 전했다" if far else "온 고을이 들끓었다")
-        out.append(f"큰 소식이 들려왔다. {who}: {text}")
+        # 둘째 소식부터는 '큰 소식이 들려왔다'를 되풀이하지 않는다
+        out.append(f"{'큰 소식이 들려왔다' if not out else '잇달아 또 다른 소식이 닿았다'}. {who}: {text}")
     if len(items) > 3:
         out.append("그 밖에도 어수선한 소식이 잇달았다.")
     return out

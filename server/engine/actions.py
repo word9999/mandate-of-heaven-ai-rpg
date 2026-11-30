@@ -106,6 +106,8 @@ def military_candidates(world):
                 break
         if a["faction"] == "사병":
             allies = [x for x in M.armies_at(world, a["location"]) if x["id"] != a["id"] and x["faction"] in RECRUIT_FACTIONS and x["faction"] != "동탁군"]
+            refused = a.get("join_refused") or {}
+            allies = [x for x in allies if world.date - refused.get(str(x["id"]), -10 ** 6) > 60]  # 거절당한 곳은 두 달 동안 다시 안 띄움
             for x in allies[:1]:
                 out.append({"id": f"band_join:{x['id']}", "label": f"사병을 이끌고 {x['name']}에 합류를 청한다", "hint": "장수에게 몸을 의탁"})
             out.append({"id": "band_disband", "label": "사병을 해산한다", "hint": "더는 돈이 들지 않는다"})
@@ -196,7 +198,7 @@ def world_candidates(world):
     from engine import intrigue
     for t in intrigue.accuse_targets(world):
         what = "황건과 내통한다고" if t.get("faction") == "황건" or world.rel(p["id"], t["id"])["resentment"] >= 20 else "재물을 빼돌린다고"
-        out.append({"id": f"accuse:{t['id']}", "label": f"관아에 {world.display_name(t['id'])}이(가) {what} 몰래 고발한다",
+        out.append({"id": f"accuse:{t['id']}", "label": f"관아에 {josa(world.display_name(t['id']), '이/가')} {what} 몰래 고발한다",
                     "hint": "모략(사실이든 거짓이든). 거짓이 드러나면 벌을 받는다"})
     for npc in talk_targets(world, 4):
         out.append(talk_choice(world, npc))
@@ -383,7 +385,8 @@ def next_hop(src, dest):
     return first
 
 
-ONCE_A_DAY = ("c_news", "c_flatter", "c_self", "c_worry", "c_work", "c_greet", "c_yt_talk", "c_discord", "c_read", "c_charm")
+ONCE_A_DAY = ("c_news", "c_flatter", "c_self", "c_worry", "c_work", "c_greet", "c_yt_talk", "c_discord", "c_read", "c_charm",
+              "c_gift", "c_provoke", "c_spouse", "c_collect")  # 점검: 돈 건네기·시비·살림 이야기를 같은 날 같은 사람에게 거듭하던 것
 
 
 def _used_today(world, r):
@@ -396,7 +399,8 @@ def conversation_candidates(world):
     r = world.rel(world.player_id, world.talking_to)
     used = _used_today(world, r)
     keep = [c for c in out if c["id"] not in used or c["id"] not in ONCE_A_DAY]
-    return keep if len(keep) >= 2 else out
+    # 그날 할 이야기를 다 했으면 남은 것(작별 등)만 보인다. 다 쓴 것을 도로 꺼내면 '시비를 건다/작별' 사이를 맴돈다
+    return keep if keep else out
 
 
 def _conversation_candidates(world):
@@ -496,6 +500,10 @@ def resolve(world, action_id):
         # 눈앞의 일(관상쟁이가 소매를 붙듦 등)을 두고 다른 일을 하러 가면 그 일은 지나간 것이다
         # (주막에서 한참 이야기를 나누고 나왔는데도 '20전을 내고 얼굴을 내민다'가 남아 있던 것)
         world.flags.pop("incident", None)
+    if not action_id.startswith("urge:street") and world.flags.get("street"):
+        # 저잣거리 횡포도 같다: 다른 일을 하고 나면 그 자리는 끝났다
+        # (AI 판: 여인 장사꾼과 한참 이야기한 뒤에도 '관원 나리! 하고 소리만 질러 본다'가 다섯 장면 남았다)
+        world.flags.pop("street", None)
     if action_id.startswith("talk:"):
         return start_talk(world, int(action_id.split(":")[1]))
     if action_id.startswith("c_"):
@@ -609,6 +617,26 @@ def _hear_gossip(world, region, exclude=None):
     return None
 
 
+LOCAL_TALK = (
+    "쌀값이 또 올라 보리라도 섞어 먹어야겠다는 이야기",
+    "관아에서 올봄 요역을 일찍 부른다더라는 이야기",
+    "건너 마을 지주가 소작료를 한 말 더 올렸다는 이야기",
+    "누구네 소가 병이 나서 봄갈이를 어찌할지 모르겠다는 이야기",
+    "장마당 소금값이 길목마다 붙는 세금 때문에 곱절이 되었다는 이야기",
+    "태평도 도인이 병자 집을 돌며 부적 물을 먹였더니 열이 내렸다더라는 이야기",
+)
+
+
+def _recent_known(world, days=30):
+    """주인공이 요즘(30일 안) 알게 된 큰 소식 한 줄 — 고을 사람들도 아는 것."""
+    news = {n["id"]: n for n in world.news}
+    for h in reversed(world.heard_news[-6:]):
+        if h.get("id") in news and world.date - h.get("date", -10 ** 6) <= days:
+            n = news[h["id"]]
+            return n["distorted"] if h.get("distorted") else n["text"]
+    return ""
+
+
 def _hear_news(world, region, teller="", exclude=None):
     avail = _available_news(world, region)
     if not avail:
@@ -698,7 +726,11 @@ def rumor(world):
         if p["location"] == "takgun" and not world.rel(p["id"], _key_id(world, "zhangfei"))["met"]:
             facts.append("누군가 이 고을의 장씨 집안 사내가 힘이 장사이고 술과 고기를 판다며 수군거렸다.")
         else:
-            facts.append("새로운 소식은 없고, 쌀값과 날씨 이야기만 오간다.")
+            known = _recent_known(world)
+            if known:
+                facts.append(f"술꾼들은 요즘 고을이 다 아는 그 일({known[:80]})을 두고 저마다 한마디씩 보탰다. 겁내는 사람, 비웃는 사람, 입을 다무는 사람이 갈렸다.")
+            else:
+                facts.append("옆자리에서는 " + world.rng.choice(LOCAL_TALK) + "가 오갔다.")
     return {"scene_type": "routine", "facts": facts}
 
 
@@ -747,8 +779,7 @@ def _span_text(days):
     if days >= 30:
         return "한 달"
     # 이야기 글에서는 '2일 동안' 대신 '이틀 동안'
-    return {1: "하루", 2: "이틀", 3: "사흘", 4: "나흘", 5: "닷새", 6: "엿새", 7: "이레", 8: "여드레", 9: "아흐레",
-            10: "열흘", 15: "보름"}.get(days, f"{days}일")
+    return calendar.days_words(days)
 
 
 def _interrupted_text(planned, passed, world=None):
@@ -1002,6 +1033,7 @@ def military_action(world, aid):
             facts.append(f"{josa(world.display_name(hc['id']), '이/가')} 데려온 군사를 보고 흡족해하며 당신을 {rank}으로 삼아 그 군사를 그대로 맡겼다.")
             facts.append("관직은 여전히 없다. 그러나 군 안에서는 이제 사람을 부리는 자리다.")
         else:
+            a.setdefault("join_refused", {})[str(host["id"])] = world.date
             facts.append("장수는 출신도 모르는 무리를 받을 수 없다며 고개를 저었다.")
         return {"scene_type": "routine", "facts": facts}
     if aid == "mil_drill":
@@ -1015,7 +1047,7 @@ def military_action(world, aid):
         if rng.random() < 0.2:
             from engine import growth
             p["attributes"]["무력"] = max(p["attributes"]["무력"], min(growth.ceiling(p, "무력"), p["attributes"]["무력"] + 1))
-        span = "하루" if days == 1 else ["", "", "이틀", "사흘"][days] if days <= 3 else f"{days}일"
+        span = calendar.days_words(days)
         if officer:
             n = (a["officers"].get(str(p["id"])) or {}).get("troops") or M.RANK_TROOPS.get(rk, 0)
             facts.append(f"{span} 동안 맡은 군사 {n}명을 조련장에 세워 진을 짜고 풀기를 거듭시켰다. "
@@ -1424,7 +1456,18 @@ def resolve_conversation(world, action_id):
             facts.append(f"{josa(name, '은/는')} 들은 게 없다며 입을 다물었다.")
         else:
             text = _hear_news(world, p["location"], teller=name, exclude=nid)
-            facts.append(f"{josa(name, '이/가')} 들려준 이야기: {text}" if text else f"{name}도 새로 들은 소식은 없다고 했다.")
+            if text:
+                facts.append(f"{josa(name, '이/가')} 들려준 이야기: {text}")
+            else:
+                # 새 소식이 없어도 '들은 게 없다'로 끝내지 않는다 (AI 판: 봉기 소식이 관아 앞에 퍼진 날
+                # 주막 여주인이 '거록이니 뭐니 하는 얘기는 들어본 적도 없소'라 하던 것). 고을이 다 아는 소식을 제 말로 곱씹는다.
+                known = _recent_known(world)
+                if known:
+                    facts.append(f"{josa(name, '은/는')} 새로 보탤 소식은 없다면서도, 요즘 고을이 다 아는 그 일({known[:80]})을 "
+                                 "제 처지에 빗대어 한참 곱씹었다. 걱정인지 원망인지 모를 말이 이어졌다.")
+                else:
+                    facts.append(f"{josa(name, '은/는')} 큰 소식은 없다며, 대신 요즘 고을 살림 이야기를 늘어놓았다: "
+                                 + world.rng.choice(LOCAL_TALK))
     elif action_id == "c_self":
         if r_np["trust"] >= 10 or _roll(world, _charm_p(world, npc)):
             bio = _spoken_bio(npc["bio"]) if npc.get("historical") else _ensure_bio(world, npc)
@@ -1668,7 +1711,7 @@ def _start_travel(world, dest):
                            "leader": leader["id"], "spotted": rng.random() < 0.5}
         world.phase = "encounter"
         facts = [
-            f"{josa(REGIONS[dest]['name'], '으로/로')} 가는 길, {day}일째 해 질 무렵이었다.",
+            f"{josa(REGIONS[dest]['name'], '으로/로')} 가는 길, {calendar.nth_day(day)} 해 질 무렵이었다.",
             f"앞쪽 길모퉁이에 몽둥이와 녹슨 칼을 든 사내 {n}명이 길을 막고 서 있다. 누런 두건을 두른 자도 섞여 있다.",
         ]
         if world.rel(p["id"], leader["id"])["met"]:
@@ -1749,7 +1792,7 @@ def resolve_encounter(world, action_id):
             from engine import economy
             gone = economy.lose_goods(world, 0.3)
             if gone:
-                facts.append("졸개들이 짐을 뒤져 " + ", ".join(gone) + "을(를) 덜어 갔다.")
+                facts.append("졸개들이 짐을 뒤져 " + josa(", ".join(gone), "을/를") + " 덜어 갔다.")
         else:
             facts.append("돈을 내밀자 우두머리는 그걸로는 모자란다며 전대째 내놓으라고 을러댔다.")
             fight_needed, penalty = True, 5

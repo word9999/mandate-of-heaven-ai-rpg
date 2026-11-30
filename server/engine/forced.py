@@ -5,6 +5,7 @@
 """
 
 from data.regions import REGIONS, travel_days
+from engine import calendar
 from engine.world import clamp, josa
 
 VISIT_TYPES = ("forced_move",)
@@ -88,7 +89,7 @@ def _dragged(world, kin, facts, beaten=False):
     p["home"] = "gyeongjo"  # 낙양의 집은 불타 없어졌다
     _move_kin(world, kin, "gyeongjo", home=True)
     world.add_chronicle("동탁에게 쫓겨 낙양에서 장안으로 끌려갔다. 낙양의 집은 불타 없어졌다.")
-    facts.append(f"{days + 6}일 만에 장안에 닿았다. 낯선 성 밖 움막에 몸을 누였다. 돌아갈 낙양은 이제 없다.")
+    facts.append(f"{calendar.days_words(days + 6)} 만에 장안에 닿았다. 낯선 성 밖 움막에 몸을 누였다. 돌아갈 낙양은 이제 없다.")
     return {"scene_type": "arrival", "facts": facts + arr["facts"][1:]}
 
 

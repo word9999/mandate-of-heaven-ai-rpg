@@ -98,7 +98,7 @@ def start(world, aid_a, aid_b, hook=None):
     from engine import council
     council.apply_plan(world, a, b, facts)  # 군막 회의에서 정한 계책이 싸움에 들어간다
     world.log_event("battle_start", [x for x in (a["commander"], b["commander"]) if x],
-                    [f"{a['name']}과(와) {b['name']}이(가) 싸움을 벌였다"], region=a["location"])
+                    [f"{josa(a['name'], '과/와')} {josa(b['name'], '이/가')} 싸움을 벌였다"], region=a["location"])
     from engine import duel as DU
     if DU.maybe_enemy_challenge(world, a, b, facts):  # 적장이 진 앞에 나와 도발한다
         ch = world.battle["challenge"]["foe"]
@@ -531,7 +531,7 @@ def _end(world, winner, facts, retreat=False):
     elif d:
         facts.append("곁에서 싸운 병사 몇이 당신 쪽을 보며 혀를 내둘렀다.")
     world.log_event("battle_end", [x for x in (a["commander"], b["commander"]) if x],
-                    [f"{a['name']}이(가) {'이겼다' if win else '졌다'} (아군 남은 병력 {a['troops']}, 적 {b['troops']})"],
+                    [f"{josa(a['name'], '이/가')} {'이겼다' if win else '졌다'} (아군 남은 병력 {a['troops']}, 적 {b['troops']})"],
                     region=a["location"])
     from engine import council
     facts += council.after_battle(world, a, win)  # 계책의 공과 탓
@@ -722,11 +722,11 @@ def _duel(world, aid):
         facts.append("다리에 힘이 풀려 말에서 떨어졌다. 아군 병사들이 달려들어 끌어내지 않았다면 그 자리에서 죽었을 것이다.")
         if p["health"] <= 0:
             p["alive"] = False
-            p["death_cause"] = f"{fname}과(와)의 일기토에서 전사"
+            p["death_cause"] = f"{josa(fname, '과/와')}의 일기토에서 전사"
             world.phase = "dead"
             world.duel = None
             world.battle = None
-            world.log_event("death", [p["id"], foe["id"]], [f"플레이어가 {{p:{foe['id']}}}과(와)의 일기토에서 죽었다"], cause="일기토")
+            world.log_event("death", [p["id"], foe["id"]], [f"플레이어가 {{p:{foe['id']}|과/와}}의 일기토에서 죽었다"], cause="일기토")
             return {"scene_type": "death", "facts": facts}
         return _duel_back(world, facts)
     d["round"] += 1
@@ -754,7 +754,7 @@ def _duel_win(world, facts, capture=False):
             b["commander"] = None
             b["morale"] = clamp(b["morale"] - 15, 0, 100)
     M.add_merit(world, p["id"], 6 if foe.get("historical") else 3,
-                f"일기토에서 {foe['name']}을(를) {'사로잡음' if capture else '벰'}")
+                f"일기토에서 {josa(foe['name'], '을/를')} {'사로잡음' if capture else '벰'}")
     from engine import growth
     if growth.combat(world, foe_mu=foe["attributes"]["무력"], won=True, weight=2.5):  # 장수와 목숨을 건 승부는 큰 배움이다
         facts.append("목숨을 걸고 장수와 맞선 그 몇 합이, 몇 달 수련보다 많은 것을 몸에 새겼다.")
@@ -774,12 +774,12 @@ def _duel_win(world, facts, capture=False):
         world.log_event("capture", [p["id"], foe["id"]], [f"플레이어가 일기토에서 {{p:{foe['id']}|을/를}} 사로잡았다"])
         return {"scene_type": "prisoner", "facts": facts, "focus_npc": foe["id"]}
     foe["alive"] = False
-    foe["death_cause"] = f"{p['name']}과(와)의 일기토에서 죽음"
+    foe["death_cause"] = f"{josa(p['name'], '과/와')}의 일기토에서 죽음"
     foe["location"] = None
     from engine import death
     death.record(world, foe, kind="전사", killer=p["id"])
     world.log_event("death", [foe["id"], p["id"]], [f"{{p:{foe['id']}|이/가}} {p['name']}의 칼에 죽었다"], cause="일기토")
-    world.add_chronicle(f"일기토에서 {foe['name']}을(를) 베었다.")
+    world.add_chronicle(f"일기토에서 {josa(foe['name'], '을/를')} 베었다.")
     facts.append("적진이 술렁였다. 장수를 잃은 적병들이 뒷걸음질 쳤다.")
     return _duel_back(world, facts)
 
@@ -862,7 +862,7 @@ def prisoner(world, aid):
             return {"scene_type": "prisoner", "facts": facts, "focus_npc": foe["id"]}
     elif aid == "pr_handover":
         sup = M.superior(world, p["id"])
-        M.add_merit(world, p["id"], 2, f"사로잡은 {foe['name']}을(를) 바침")
+        M.add_merit(world, p["id"], 2, f"사로잡은 {josa(foe['name'], '을/를')} 바침")
         foe.pop("captured_by", None)
         if sup:
             world.adjust(sup["id"], p["id"], trust=6, affection=4)

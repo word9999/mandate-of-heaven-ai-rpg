@@ -1352,7 +1352,7 @@ def context_line(world):
     chief = _chief(world)
     d = doubt(world)
     if chief and d >= 30:
-        out.append(f"주인공이 섬기는 {chief['name']}은(는) 주인공을 {'몹시 ' if d >= 60 else ''}의심하고 있다 (적의 이간 탓).")
+        out.append(f"주인공이 섬기는 {josa(chief['name'], '은/는')} 주인공을 {'몹시 ' if d >= 60 else ''}의심하고 있다 (적의 이간 탓).")
     H = S.get("hostage")
     if H and world.characters.get(H.get("kin")):
         out.append(f"주인공의 식구({_kin_label(world, world.characters[H['kin']])})가 {H['enemy_fac']}에게 붙잡혀 있다.")

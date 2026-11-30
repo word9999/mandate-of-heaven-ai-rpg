@@ -762,7 +762,7 @@ def _verdict(world, facts):
         p.setdefault("watched_by", lord["id"])
         world.adjust(lord["id"], p["id"], trust=-8)
         facts.append("그러나 그날 밤부터 낯선 군관 하나가 늘 멀찍이서 당신을 지켜보았다. 군주는 재주를 아끼되, 사람을 다 믿지는 않았다.")
-    world.add_chronicle(f"{name}을(를) 찾아가 휘하에 들었다 ({rank}{f', 군사 {troops:,}' if troops else ''}).")
+    world.add_chronicle(f"{josa(name, '을/를')} 찾아가 휘하에 들었다 ({rank}{f', 군사 {troops:,}' if troops else ''}).")
     from engine import bonds
     bonds.add(world, lord["id"], "petition_yes", f"그를 찾아가 청하여 휘하에 {rank}(으)로 들었다")
     world.log_event("petition", [p["id"], lord["id"]], [f"{{p:{p['id']}|이/가}} {name}의 휘하에 {rank}(으)로 들었다"],

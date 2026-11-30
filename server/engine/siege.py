@@ -6,6 +6,7 @@
 
 from data.regions import REGIONS
 from engine import military as M
+from engine import calendar
 from engine.world import clamp, josa
 
 
@@ -21,7 +22,7 @@ def start(world, attacker_aid, region, defender_aid=None, walls=70, food=90, gar
     world.sieges.append(sg)
     att["status"] = "포위"
     world.log_event("siege_start", [att["commander"]] if att["commander"] else [],
-                    [f"{att['name']}이(가) {REGIONS[region]['name']}의 성을 에워쌌다"], region=region)
+                    [f"{josa(att['name'], '이/가')} {REGIONS[region]['name']}의 성을 에워쌌다"], region=region)
     return sg
 
 
@@ -134,7 +135,7 @@ def scene(world):
     world.phase = "siege"
     days = world.date - sg["started"]
     r = REGIONS[sg["region"]]
-    facts = [f"{r['name']}의 성을 사이에 둔 싸움이 {days}일째다."]
+    facts = [f"{r['name']}의 성을 사이에 둔 싸움이 {calendar.nth_day(days)}다."]
     facts.append("성벽은 아직 굳건하다." if sg["walls"] > 60 else "성벽 곳곳이 무너져 내렸다." if sg["walls"] < 35 else "성벽이 군데군데 허물어졌다.")
     if ps["side"] == "attack":
         facts.append("성안의 굴뚝 연기가 줄었다. 먹을 것이 떨어져 가는 모양이다." if sg["food"] < 30 else "성안은 아직 버틸 만한 듯하다.")

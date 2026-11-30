@@ -13,6 +13,7 @@
 """
 
 from data.regions import REGIONS
+from engine import calendar
 from engine.world import josa
 
 CHECK = 15   # 며칠마다 조정의 눈이 닿는지 본다
@@ -329,13 +330,13 @@ def resolve(world, aid):
             growth.combat(world, 60, win, 1.0)
             if win:
                 M.add_merit(world, p["id"], 15, f"조서를 받들어 {foe}을 침")
-                facts.append(f"관아의 군사를 모아 {days}일 동안 {foe}의 소굴을 뒤졌다. 산채 두 곳을 불사르고 우두머리의 목을 베어 조정에 올려 보냈다.")
+                facts.append(f"관아의 군사를 모아 {calendar.days_words(days)} 동안 {foe}의 소굴을 뒤졌다. 산채 두 곳을 불사르고 우두머리의 목을 베어 조정에 올려 보냈다.")
                 world.add_chronicle(f"조서를 받들어 {foe}을 쳤다.")
             else:
                 from engine import towns
                 towns._hurt(world, 10, 25, "토벌 싸움에서 입은 상처")
                 E["suspicion"] += 10
-                facts.append(f"{days}일 동안 {foe}을 쫓았지만 산길에서 매복을 만나 군사를 잃고 물러났다. 조정에 올릴 말이 궁색해졌다.")
+                facts.append(f"{calendar.days_words(days)} 동안 {foe}을 쫓았지만 산길에서 매복을 만나 군사를 잃고 물러났다. 조정에 올릴 말이 궁색해졌다.")
             return {"scene_type": "news", "facts": facts}
         if aid == "e_delay":
             E["suspicion"] += 20
@@ -374,7 +375,7 @@ def resolve(world, aid):
                 life.player_dies(world, "부름을 받고 도읍에 올라갔다가 궁 안에서 도부수들에게 죽음")
                 return {"scene_type": "death", "facts": facts}
             E["suspicion"] = max(0, E["suspicion"] - 30)
-            facts.append(f"{days}일 만에 도읍에 닿아 {emperor_name(world)}를 뵈었다. 곁에 선 {who}의 눈길이 오래 머물렀다. 몇 마디 묻고는 돌려보냈다. 의심은 한결 걷힌 듯했다.")
+            facts.append(f"{calendar.days_words(days)} 만에 도읍에 닿아 {emperor_name(world)}를 뵈었다. 곁에 선 {who}의 눈길이 오래 머물렀다. 몇 마디 묻고는 돌려보냈다. 의심은 한결 걷힌 듯했다.")
             return {"scene_type": "news", "facts": facts}
         if aid == "e_sick":
             E["suspicion"] += 15

@@ -231,7 +231,7 @@ def _cm_resolve(world, aid):
     if v.get("lover") or v.get("reluctant"):
         world.adjust(kid["id"], p["id"], affection=-20, resentment=15)
         facts.append(f"{josa(kid['name'], '은/는')} 끝내 아무 말도 하지 않았다. 그날 밤 방에서 흐느끼는 소리가 새어 나왔다.")
-        world.log_event("forced_match", [p["id"], kid["id"]], [f"{{p:{kid['id']}}}은(는) 원치 않는 혼인을 하게 되었다"], visibility="private")
+        world.log_event("forced_match", [p["id"], kid["id"]], [f"{{p:{kid['id']}|은/는}} 원치 않는 혼인을 하게 되었다"], visibility="private")
     elif v.get("asked"):
         world.adjust(kid["id"], p["id"], affection=6)
     kid["betrothed"] = c["id"]
@@ -337,7 +337,8 @@ def _cc_candidates(world):
     out = [("v_cc_yes", f"몸값 {v['price']:,}전을 치르고 첩으로 들인다")]
     if not v.get("asked"):
         out.append(("v_cc_wife", "아내에게 먼저 뜻을 묻는다"))
-    out.append(("v_cc_look", "먼저 그 여인을 한번 본다"))
+    if not v.get("looked"):
+        out.append(("v_cc_look", "먼저 그 여인을 한번 본다"))
     out.append(("v_cc_no", "첩은 들이지 않겠다며 돌려보낸다"))
     return out
 
@@ -351,6 +352,7 @@ def _cc_resolve(world, aid):
     wife = world.characters.get(p.get("spouse"))
     facts = []
     if aid == "v_cc_look":
+        v["looked"] = True
         world.rel(p["id"], c["id"])["met"] = True
         world.advance_parts(1)
         return {"scene_type": "first_meeting", "facts": ["매파를 따라가 그 집 사립문 너머로 여인을 보았다."], "focus_npc": c["id"]}

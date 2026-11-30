@@ -22,13 +22,18 @@ MUST_KEEP = ("c_bye", "m_leave", "cr_stop", "cr_back", "h_leave")  # 대화·장
 # 시간 넘기기(한 달 지낸다·군영에서 명령을 기다린다)도 늘 하나는 남긴다 (사용자가 시간을 흘릴 길이 없어지지 않게)
 MUST_PREFIX = ("go_home", "st_x:", "st_j_go:", "sit_", "duty_beg", "duty_take", "duty_refuse", "letter_pay", "letter_meet", "letter_wary", "letter_ask", "letter_check", "lord:", "job:", "keep:", "urge:", "inc:","enlist:", "notice", "band_join:", "route:", "wait30", "mil_wait",
                "bt_insight", "bt_raid", "d_gamble",
-               "tal_", "b_cow", "b_trick", "c_read", "c_charm", "cv_", "cn_", "bt_call", "sf_", "c_sec_")  # 뛰어난 능력이 여는 길 (engine/talents.py): 묻히면 능력치가 선택지에 안 보인다  # 희박한 선택지(9단계 Java 문제의 입구)도 빠지지 않게
+               "tal_", "b_cow", "b_trick", "c_read", "c_charm", "cv_", "cn_", "bt_call", "sf_", "c_sec_", "op_m_")  # 뛰어난 능력이 여는 길 (engine/talents.py): 묻히면 능력치가 선택지에 안 보인다  # 희박한 선택지(9단계 Java 문제의 입구)도 빠지지 않게
 
 
 # 처음 생겼을 때 한두 번만 꼭 보여 주면 되는 기회 (매 장면 끼어들면 흐름이 깨진다:
 # 한밤중에 동생을 깨웠는데 '현 관아를 찾아가 병졸로 들기를 청한다'·'한 달 동안 별일 없이 지낸다'가 붙어 나오던 것)
 NAG_PREFIX = ("lord:", "job:", "enlist:", "notice", "band_join:", "route:", "tal_", "cv_", "cn_", "sf_", "bt_call",
               "c_read", "c_charm", "wait30", "mil_wait", "keep:", "d_gamble", "bt_insight", "bt_raid")
+
+
+# AI가 지어낸 선택지에 들어가면 '앞일을 아는 사람'처럼 들리는 말
+HINDSIGHT = ("갑자년의 일", "갑자일의 일", "정말 그날", "그날 벌어지는지", "황건의 난", "황건적의 난", "역사", "연의", "삼국",
+             "난이 일어날", "봉기 날짜", "앞으로 일어날")
 
 
 def _keep_must(out, cands, hist=()):
@@ -88,6 +93,154 @@ def _strip_meta(text):
         sents = re.split(r"(?<=[.!?。])\s+", para)
         out.append(" ".join(s for s in sents if not any(m in _unquoted(s) for m in META_WORDS)))
     return "\n".join(out).strip()
+
+
+_JOSA_TAIL = r"(?:은|는|이|가|의|을|를|에게|께서|도|와|과)"
+
+
+def _kin_wrong(world, text):
+    """'아버지 서무는…'처럼 식구 호칭 뒤에 엉뚱한 이름을 붙였으면 [(틀린 글, 바른 호칭)], 아니면 [].
+    (항연 판: 아버지는 항원인데 AI가 앞 장면의 벗 '서무'를 아버지 이름으로 썼다)"""
+    import re
+    if not text or world is None:
+        return []
+    names = {}
+    for c in world.characters.values():
+        if c.get("alive", True) and c.get("name"):
+            names[c["name"]] = c
+            if len(c["name"]) >= 2:
+                names.setdefault(c["name"][1:], c)  # 성 없이 이름만 쓴 경우
+    bad = []
+    for c in world.characters.values():
+        kin = (c.get("family") or {}).get("of_player")
+        if not kin:
+            continue
+        for m in re.finditer(re.escape(kin) + r"\s([가-힣]{2,3}?)" + _JOSA_TAIL + r"(?=[\s,.!?'\"”’…])", text):
+            nm = m.group(1)
+            if nm in names and names[nm]["id"] != c["id"] and nm not in (c["name"], c["name"][1:]):
+                tail = m.group(0)[len(kin) + 1 + len(nm):]
+                pair = {"은": "은/는", "는": "은/는", "이": "이/가", "가": "이/가", "을": "을/를", "를": "을/를",
+                        "와": "와/과", "과": "와/과"}.get(tail)
+                bad.append((m.group(0), josa(kin, pair) if pair else kin + tail))
+    return bad
+
+
+_IMAGE_KEYS = ("입술", "입가", "입꼬리", "점이", "점을", "눈이", "눈빛", "숨을", "냄새", "내가 났", "맛", "쑥내", "소리가", "소리를",
+               "손끝", "손가락", "어깨", "번들", "웃음", "이마를", "횃불")
+
+
+def _sentences(text):
+    import re
+    return [s.strip() for s in re.split(r"(?<=[.!?。])\s+|\n+", _unquoted(text or "")) if s.strip()]
+
+
+def _used_images(texts, limit=8):
+    """최근 장면들에서 쓴 버릇·감각 묘사 문장(짧게 자름). AI에게 '또 쓰지 말 것'으로 넘긴다."""
+    out = []
+    for t in texts:
+        for s in _sentences(t):
+            if any(k in s for k in _IMAGE_KEYS) and 8 <= len(s) <= 90 and s not in out:
+                out.append(s[:60])
+    return out[-limit:]
+
+
+def _repeats(text, recent_texts, n=8):
+    """새 글이 최근 장면과 같은 구절(띄어쓰기 빼고 n자 이상)을 되풀이하면 그 구절들."""
+    import re
+    if not text or not recent_texts:
+        return []
+    old = re.sub(r"\s", "", _unquoted(" ".join(recent_texts)))
+    new = re.sub(r"\s", "", _unquoted(text))
+    hits = []
+    i = 0
+    while i + n <= len(new):
+        chunk = new[i:i + n]
+        if not re.search(r"[.,!?…'\"“”‘’]", chunk) and chunk in old:
+            hits.append(chunk)
+            i += n
+        else:
+            i += 1
+    return hits
+
+
+def _dedupe_facts(facts):
+    """여러 곳에서 모인 [사실]에 같은 문장이 두 번 들어가면 뒤의 것을 뺀다
+    (점검: '인편에 고향에서 편지가 왔다'·'식구들이 굶주린 얼굴로…'·병 증세 문장이 한 장면에 두 번).
+    둘째 편지는 '편지가 한 통 더 와 있었다'로."""
+    import re
+    seen, out = set(), []
+    letters = 0
+    for f in facts:
+        if not isinstance(f, str):
+            out.append(f)
+            continue
+        if f.startswith("인편에 고향에서 편지가 왔다. "):
+            letters += 1
+            if letters > 1:
+                # 둘째 편지: '서툰 글씨는 ○○의 것이었다'도 되풀이하지 않는다
+                m = re.match(r"인편에 고향에서 편지가 왔다\. 서툰 글씨는 (.+?)의 것이었다\. ", f)
+                f = (f"{m.group(1)}에게서 편지가 한 통 더 와 있었다. " + f[m.end():]) if m else                     "편지가 한 통 더 와 있었다. " + f[len("인편에 고향에서 편지가 왔다. "):]
+        parts = re.split(r"(?<=[.!?])\s+(?=[^'\"“‘])", f)
+        keep = []
+        for s in parts:
+            key = s.strip()
+            if len(key) > 8 and key in seen:
+                continue
+            seen.add(key)
+            keep.append(s)
+        if keep:
+            out.append(" ".join(keep))
+    # 같은 사람의 '서툰 글씨는 ○○의 것이었다'는 한 장면에 한 번만
+    hand = set()
+    for k, f in enumerate(out):
+        if not isinstance(f, str):
+            continue
+        for m in list(re.finditer(r"서툰 글씨는 (.+?)의 것이었다\. ", f)):
+            if m.group(1) in hand:
+                out[k] = out[k].replace(m.group(0), "", 1)
+            hand.add(m.group(1))
+    return out
+
+
+def _absent_kin(world, text, npc_ids, facts):
+    """장면에 없는 식구가 본문에서 움직이면 그 호칭들 (장터에서 곡식을 파는데 '어머니가 자루 입구를 풀어 보였다')."""
+    import re
+    if not text or world is None:
+        return []
+    bare = _unquoted(text)
+    ftxt = " ".join(facts or [])
+    out = []
+    for c in world.characters.values():
+        kin = (c.get("family") or {}).get("of_player")
+        if not kin or c["id"] in (npc_ids or []) or kin in ftxt or kin in out:
+            continue
+        # 호칭 + 주격 조사 + 동작 (생각 속에 떠올리는 '어머니 얼굴이 떠올랐다' 같은 것은 두려고 '이/가/는/께서' 뒤 6자 안에 움직임이 있을 때만)
+        if re.search(re.escape(kin) + r"(?:가|이|는|께서)\s[^.!?]{0,14}(?:풀어|건넸|쥐|쥔|서 계|서 있|앉아|들고|내밀|웃|말했|말없이|끄덕|보였)", bare):
+            out.append(kin)
+    return out
+
+
+def _wrong_numbers(text, facts, world=None):
+    """본문에 나온 '○○전' 값 가운데 [사실]·가진 돈에 없는 것 (AI가 곡식 값 114전을 '148전'으로 바꿔 쓰던 것)."""
+    import re
+    if not text:
+        return []
+    known = set(re.findall(r"\d[\d,]*", " ".join(facts or [])))
+    known = {k.replace(",", "") for k in known}
+    if world is not None and world.player:
+        known.add(str(world.player.get("wealth", "")))
+    out = []
+    for m in re.finditer(r"(\d[\d,]*)\s?전", _unquoted(text) + " " + " ".join(re.findall(r"[\"“'‘]([^\"”'’]*)[\"”'’]", text))):
+        n = m.group(1).replace(",", "")
+        if n not in known and m.group(0) not in out:
+            out.append(m.group(0))
+    return out
+
+
+def _fix_kin(world, text):
+    for wrong, right in _kin_wrong(world, text):
+        text = text.replace(wrong, right)
+    return text
 
 
 class GameError(Exception):
@@ -175,6 +328,34 @@ class Game:
         return scene, actions.candidates(w)
 
     # ------------------------------------------------ 한 턴
+    # 고른 일이 주인공을 어디에 데려다 놓는가 (AI가 저녁 저잣거리 장면을 두 장면 뒤 '등잔도 없는 헛간 방'으로 바꾸던 것)
+    SPOT_OF = (("look", "저잣거리"), ("rumor", "주막 안"), ("market", "장터"), ("m_", "장터"), ("rest", "집"),
+               ("farm_", "집 밭"), ("work", "일터(남의 논밭이나 가게)"), ("trainM", "수련하는 빈터"), ("trainS", "글 읽는 방"),
+               ("mil_", "군영"), ("duty_patrol", "골목과 저잣거리 순라 길"), ("duty_gate", "성문 곁"))
+    SPOT_RESET = ("wait", "keep:", "travel:", "route:", "trainM90", "trainS90", "trainM180", "trainS180", "work10", "enlist:", "lord:")
+
+    def _mark_spot(self, w, aid, text):
+        if w is None:
+            return
+        if aid.startswith(self.SPOT_RESET):
+            w.flags.pop("spot", None)
+            return
+        if aid == "m_leave":
+            w.flags["spot"] = {"name": "장터를 막 나선 길", "date": w.date}
+            return
+        for pre, spot in self.SPOT_OF:
+            if aid.startswith(pre):
+                w.flags["spot"] = {"name": spot, "date": w.date}
+                return
+        # 말 걸기·대화·작은 행동은 자리를 옮기지 않는다 (있던 자리 그대로)
+
+    def _spot_line(self, w):
+        sp = w.flags.get("spot")
+        if not sp or w.date - sp.get("date", -99) > 1 or w.phase not in ("world", "market"):
+            return ""
+        return (f"[지금 있는 자리] {sp['name']} (앞 장면에서 이어진 자리다. [사실]에 자리를 옮긴다는 말이 없으면 "
+                "이 자리를 그대로 지킬 것. 방·헛간·집 안 같은 다른 곳으로 슬쩍 바꾸지 말 것)")
+
     def choose(self, index, force=False):
         w = self.world
         if w is None or self.current is None:
@@ -198,6 +379,7 @@ class Game:
         else:
             choice = self.current["choices"][index]
         aid = choice["id"]
+        self._mark_spot(w, aid, choice.get("text", ""))
         # 9단계: 희박한 선택지라면 Java 문제가 먼저 나온다 (풀고 나면 answer_quiz가 이 선택을 이어서 처리)
         if not self._after_quiz and not timed_out and w.phase in ("battle", "duel", "captive", "siege", "world"):
             from engine import javaquiz
@@ -268,7 +450,7 @@ class Game:
                 scene = actions.resolve(w, aid)
             from engine import crime_b, lords
             if w.phase in ("battle", "duel", "prisoner", "captive", "siege", "sack", "market", "crime", "jail", "hideout", "petition",
-                           "arrest", "aftercrime", "edict", "strat", "fork", "civil", "council", "challenge"):
+                           "arrest", "aftercrime", "edict", "strat", "fork", "civil", "council", "challenge", "opening"):
                 if w.phase in ("jail", "strat", "edict", "fork"):
                     # 기다리는 사이에 일이 벌어져 이 장면으로 넘어왔으면, 그 일(봉서를 든 사자 등)을 [사실]에 넣는다
                     # (넣지 않으면 서술은 '열흘이 흘렀다'뿐인데 선택지만 '봉서를 뜯는다'가 되던 것)
@@ -289,7 +471,8 @@ class Game:
                          "fork": __import__("engine.crossroads", fromlist=["x"]).candidates,
                          "civil": __import__("engine.civil", fromlist=["x"]).case_candidates,
                          "council": __import__("engine.council", fromlist=["x"]).phase_candidates,
-                         "challenge": battle.challenge_candidates}[w.phase](w)
+                         "challenge": battle.challenge_candidates,
+                         "opening": __import__("engine.opening", fromlist=["x"]).candidates}[w.phase](w)
                 self._present(scene, cands, chosen_text=choice["text"])
                 return self.view()
             if w.phase != "dead":
@@ -491,7 +674,7 @@ class Game:
         # 주인공의 죽음은 맨 끝에 (그사이 있었던 남의 일 뒤에 묻히지 않게)
         last = [t for t in plain if "숨을 거두었다" in t]
         plain = [t for t in plain if t not in last]
-        return here + plain + [f"그러던 어느 날의 일이다. {t}" for t in own[-2:]] + out + kin + last
+        return here + plain + [("그러던 어느 날의 일이다. " if k == 0 else "그 뒤에도 일이 있었다. ") + t for k, t in enumerate(own[-2:])] + out + kin + last
 
     # ------------------------------------------------ 서술
     def _scene_npcs(self, scene):
@@ -546,9 +729,11 @@ class Game:
             f"[분량 지시] {guide}",
             f"[때] {calendar.format_date(w.date, False)}, {calendar.season(w.date)}, {w.part_text()}",
             *(["[세상 형편] 아직 황건의 난(184년 봄) 전이다. 장각의 태평도가 백성 사이에 조용히 퍼지고 있을 뿐, 황건 무리나 난리는 아직 없다. "
-               "'무리가 일어났다'는 소문도 아직 쓰지 말 것 (봉기는 2월 초에 일어난다. 지금은 '갑자년에 무슨 일이 난다더라' 하는 수군거림 정도). "
+               "'무리가 일어났다'는 소문도 아직 쓰지 말 것 (봉기는 2월 초에 일어난다. 지금은 태평도 도인이 드나든다는 낮은 수군거림 정도. "
+               "'갑자년에 무슨 일이 난다더라'는 말은 이미 여러 번 나왔으니 쓰지 말 것). "
                "영제의 조정은 환관이 쥐고 벼슬을 돈으로 판다."] if w.date < calendar.to_ord(184, 2, 5) else []),
             f"[곳] {scene.get('place') or (region['province'] + ' ' + region['name'] + ' ' + region['seat'])}",
+            *([self._spot_line(w)] if self._spot_line(w) and not scene.get("place") else []),
             *(["[어린 시절 장면] 부모를 장면마다 끌어들이지 말 것. [등장 인물]에 없는 식구는 쓰지 말고, "
                "아이 자신과 또래·마을·그 해의 일에 집중할 것."] if stype == "childhood" else []),
             # 어린 시절 장면 제목은 '열네 살, …'처럼 나이를 박아 둔다. 세는나이(+1)를 주면 '어느새 열다섯이 되어'가 나오던 것
@@ -637,13 +822,19 @@ class Game:
         if inc and any(c["id"].startswith("inc:") for c in cands):
             # 벗이 관아에 끌려가는 일이 났는데 서술은 수련 이야기뿐이고 선택지만 '옥 담을 넘는다'가 되던 것
             lines.append(f"- [지금 눈앞의 일] {inc['text']} (선택지가 이 일을 두고 고르는 것이다. 본문 끝부분에 반드시 그릴 것)")
+        for x in scene.get("must_show") or []:
+            # 뒷산 모임: AI가 도인이 일을 맡기는 말·이틀 동안 한 일을 빼먹고 선택지만 '장정 패에 이름을 올린다'가 되던 것
+            lines.append(f"- [반드시 그릴 것] {x} (빼먹지 말 것. 대사는 뜻을 살려 그대로)")
         if w.phase != "childhood" and p.get("location") and p.get("home") and p["location"] != p["home"]:
             lines.append(f"- [객지] 주인공은 고향({REGIONS[p['home']]['name']})을 떠나 이곳에 머무는 나그네다. "
                          "'집으로 돌아간다', '집 마당'처럼 고향 집에 있는 듯 쓰지 말 것 (묵는 곳은 주막·객사·남의 헛간)")
 
         npc_ids = self._scene_npcs(scene)
+        if not npc_ids and stype != "childhood":
+            # 장터에서 곡식을 파는데 '아버지가 고삐를 쥔 채 서 계셨다'를 지어내던 것
+            lines += ["", "[등장 인물] 곁에 아는 사람은 없다. 식구·벗·아는 사람을 지어 넣지 말 것 ([사실]에 나온 사람만 예외)"]
         if npc_ids:
-            lines += ["", "[등장 인물]"]
+            lines += ["", "[등장 인물] (이 자리에 있는 아는 사람은 아래뿐. 여기 없는 식구·벗을 새로 끌어들이지 말 것. [사실]에 나온 사람은 예외)"]
             for nid in npc_ids:
                 ch = w.characters[nid]
                 r = w.rel(p["id"], nid)
@@ -651,7 +842,10 @@ class Game:
                 first = not r.get("seen")
                 lines.append(f"* 호칭: {w.display_name(nid)}" + ("" if r["knows_name"] else " (플레이어는 아직 이름을 모름. 이름을 쓰지 말 것)"))
                 if ch.get("family", {}).get("of_player"):
-                    lines.append(f"  - 플레이어의 {ch['family']['of_player']}")
+                    kin = ch["family"]["of_player"]
+                    # 이름을 안 주면 AI가 앞 장면의 다른 사람 이름을 갖다 붙인다 ('아버지 서무')
+                    lines.append(f"  - 플레이어의 {kin}. 이름은 {ch['name']}. 서술에서는 '{kin}'라고만 부르고, "
+                                 f"다른 등장인물의 이름을 {kin}에게 붙이지 말 것")
                     if ch["family"]["of_player"] in ("아버지", "어머니", "할아버지", "할머니"):
                         # 어머니가 자식에게 '자네도 입을 조심하게' 하던 것
                         lines.append("  - [말씨] 부모는 자식에게 해라체로만 ('얘야', '~하거라', '~느냐', '~구나'). '자네', '~하게', '~하오'는 쓰지 말 것")
@@ -715,6 +909,12 @@ class Game:
                     lines.append("  - [지금 상태] 플레이어를 몹시 두려워한다. 눈을 마주치지 못하고 말끝이 떨린다.")
                 if ch.get("historical"):
                     lines.append(f"  - 역사 인물({ch['source']}). 연의를 아는 사람이 보아도 그 인물답게.")
+                if not first and (w.display_name(nid) in "".join(s["text"] for s in w.story[-2:])
+                                  or w.date - r.get("eyed", -10 ** 6) <= 1):
+                    # 이름 없이 '한 사내'로 그렸던 사람도 어제오늘 본 사람이면 (AI 판: 장사꾼 생김새를 두 장면 내리 길게, 서로 다르게 그렸다)
+                    # 항연 판: 서무의 '입술이 안으로 말려 들어갔다'가 세 장면 내리 나왔다
+                    lines.append("  - 이 사람의 생김새·버릇은 바로 앞 장면들에서 이미 그렸다. 이번에는 버릇(입술·눈·점 따위)과 "
+                                 "생김새를 다시 그리지 말고, 말과 행동으로만 보여 줄 것")
         recent = [s["text"] for s in w.story[-1:]]
         if recent and stype == "childhood":
             # 어린 시절은 장면 사이에 몇 해가 흐른다. 앞 장면 글을 베끼지 않게 짧게만 알려 준다
@@ -722,6 +922,10 @@ class Game:
                      [f"…{t[-120:]}" for t in recent]
         elif recent:
             lines += ["", "[직전 이야기] (이어지게 쓸 것, 반복하지 말 것)"] + [f"…{t[-300:]}" for t in recent]
+        used = _used_images([s["text"] for s in w.story[-3:]])
+        if used:
+            lines += ["", "[최근 세 장면에서 이미 쓴 묘사] (같은 버릇·냄새·맛·소리·빛을 또 쓰지 말 것. 필요하면 다른 감각으로)"] + \
+                     [f"- {u}" for u in used]
         prev = (w.flags.get("shown_hist") or [[]])[-1]
         lines += ["", "[행동 후보] (이 중 지금 장면에 정말 어울리는 것만 3~5개 고를 것. 맞는 것이 셋뿐이면 셋만. 억지로 채우지 말 것. 직전 장면에서 보여 준 것("
                   + (", ".join(prev) or "없음") + ")과 되도록 겹치지 않게, 지금 장면에서 이어지는 것을 먼저. "
@@ -733,7 +937,10 @@ class Game:
         if self._free_ok():
             lines.append("※ 후보 가운데 지금 흐름에 꼭 맞는 것이 모자라면, id를 free1·free2로 하고 이 장면에서 바로 이어지는 작은 행동을 직접 지어 넣어도 된다 "
                          "(누구에게 말을 건넨다, 무엇을 묻는다, 살핀다, 생각에 잠긴다, 자리를 옮긴다 같은 것). "
-                         "싸움·죽이기·큰돈·혼인·관직처럼 큰일이 되는 행동은 지어내지 말 것.")
+                         "싸움·죽이기·큰돈·혼인·관직처럼 큰일이 되는 행동은 지어내지 말 것. "
+                         "그 시대 그 자리의 사람이 아는 것만으로 쓸 것: 앞으로 일어날 일(봉기 날짜, 누가 이기고 죽는지)을 아는 듯 "
+                         "따지거나 되묻는 행동은 쓰지 말 것 (예: '갑자년의 일이 정말 그날 벌어지는지 되묻는다' 금지). "
+                         "이미 후보에 있는 '○○에게 말을 건다'와 같은 사람에게 말 거는 행동은 지어 넣지 말 것.")
         if w.talking_to:
             lines.append("※ 지금은 대화 중이다. c_bye(작별)를 반드시 넣을 것.")
         return "\n".join(lines)
@@ -791,6 +998,8 @@ class Game:
         for c in ai_choices or []:
             cid, text = c.get("id"), (c.get("text") or "").strip()
             if cid in ("free1", "free2") and text and self._free_ok() and free < 2:
+                if any(k in text for k in HINDSIGHT):
+                    continue  # 앞일을 아는 듯한 행동 (항연 판: '갑자년의 일이 정말 그날 벌어지는지 되묻는다')
                 free += 1
                 out.append({"id": situation.remember_free(self.world, text), "text": text[:80]})
                 continue
@@ -813,6 +1022,19 @@ class Game:
         foc = (self._scene_now or {}).get("focus_npc") if hasattr(self, "_scene_now") else None
         fk = f"talk:{foc}" if foc else None
         w = self.world
+        # AI가 지어낸 '서무에게 낮은 목소리로 되묻는다'가 이미 있으면 '서무에게 말을 건다'는 겹친다 (항연 판 1·2번 선택지)
+        free_txt = " ".join(c["text"] for c in out if c["id"].startswith("ctx:"))
+        if free_txt and w:
+            def _same(cid):
+                try:
+                    return cid.startswith("talk:") and w.display_name(int(cid[5:])) in free_txt
+                except (ValueError, KeyError):
+                    return False
+            dup = {c["id"] for c in out if _same(c["id"])}
+            if dup and len(out) - len(dup) >= 2:
+                out = [c for c in out if c["id"] not in dup]
+            if fk and _same(fk):
+                used.add(fk)  # 아래에서 다시 끼워 넣지 않게
         if fk and fk not in used and w and w.phase == "world" and not w.talking_to and foc in w.characters \
                 and w.characters[foc]["alive"] and w.characters[foc].get("location") == w.player.get("location") \
                 and any(c["id"].startswith(("talk:", "look", "rumor", "market", "work")) for c in cands):
@@ -857,7 +1079,10 @@ class Game:
         paras = []
         if stype in ("routine", "time_skip", "arrival", "world_entry") and w.phase not in ("battle", "duel", "siege", "jail"):
             air = looks.air_line(w)
-            if air and air not in "".join(s["text"][-200:] for s in w.story[-1:]):
+            # 철과 때의 공기는 가끔만: 앞의 세 장면 가운데 하나라도 공기 문장으로 열었으면 건너뛴다
+            # (키 없이 하면 '새벽안개가…'가 거의 매 장면 첫 줄에 붙어 맥이 빠지던 것)
+            recent = "".join(s["text"][:120] for s in w.story[-3:])
+            if air and not any(a in recent for a in looks.AIR.values()):
                 paras.append(air)
         paras.append(" ".join(f for f in scene.get("facts", []) if not f.startswith(("(선택)", "[여기서"))))  # AI에게만 주는 지시는 빼고
         paras += looks.battle_color(w, stype)
@@ -875,6 +1100,11 @@ class Game:
                 desc = A.describe_prose(app, ch["gender"], name, w.age_of(nid),
                                         hair_override="상투 위에 누런 두건을 질끈 동여맸다" if yellow and ch["gender"] == "male" else None,
                                         accessory_override="허리에 찬 환두대도" if armed else None)
+                if nid != scene.get("focus_npc") and stype != "first_meeting":
+                    # 곁에 스치는 사람은 첫 줄(얼굴과 눈)만. 사람마다 얼굴·머리·버릇·걸음을 다 늘어놓으면
+                    # 한 장면에 '성큼성큼 큰 걸음으로 걷는다'가 두세 번 나오고 이야기가 묻힌다.
+                    paras.append(desc.split(". ")[0].rstrip(".") + ".")
+                    continue
                 if hw and not yellow:
                     desc += f" {josa(hw, '이/가')} 그 신분을 말해 주었다."
                 if app.get("gait"):
@@ -962,10 +1192,75 @@ class Game:
         out = out[:n - len(trav)] + [c for c in trav if c not in out[:n - len(trav)]]
         return out[:n]
 
+    # 밤 모임·막 벌어진 일 한가운데서는 시간을 훌쩍 넘기거나 딴 일을 벌이지 않는다
+    # (항연 판: 산마루 밤 모임 바로 뒤에 '한 달 동안 별일 없이 지낸다'·'봄갈이를 한다'가 나왔다)
+    TIME_PASS = ("wait", "mil_wait","work1", "work10", "trainM", "trainS", "farm_", "keep:", "land_", "travel:",
+                 "enlist:", "job:", "lord:", "market", "m_", "c_court", "c_propose", "life_match", "accuse:", "band_")
+
+    def _hold_time(self, cands):
+        w = self.world
+        hold = w.flags.get("hold_time") or 0
+        if hold <= 0 or w.phase != "world":
+            return cands
+        w.flags["hold_time"] = hold - 1
+        out = [c for c in cands if not c["id"].startswith(self.TIME_PASS)]
+        for c in out:
+            if c["id"] == "rest":
+                c["label"] = "집으로 돌아가 잠자리에 든다"
+        out.sort(key=lambda c: c["id"] != "rest")  # 밤이 깊었다: 잠자리에 드는 길을 앞에
+        return out
+
+    # 한밤에는 밭일·품팔이·장보기·입대·군주 찾아가기 같은 낮일을 띄우지 않는다 (점검: 밤에 '밭에 나가 김을 맨다')
+    NIGHT_OFF = ("farm_", "work1", "work10", "market", "m_", "land_", "enlist:", "lord:", "job:", "look", "cv_", "duty_gate")
+
+    def _distinct_talk(self, cands):
+        """같은 호칭의 두 사람에게 말 거는 선택지가 함께 나오면 누군지 가를 말을 붙인다
+        (AI 판: '저잣거리 장사꾼에게 말을 건다'가 두 개 — 다른 두 사람인데 플레이어는 가릴 수 없었다)."""
+        w = self.world
+        groups = {}
+        for c in cands:
+            if c["id"].startswith("talk:"):
+                try:
+                    nid = int(c["id"][5:])
+                except ValueError:
+                    continue
+                groups.setdefault(w.display_name(nid), []).append((c, nid))
+        for nm, lst in groups.items():
+            if len(lst) < 2:
+                continue
+            used = set()
+            for c, nid in lst:
+                ch = w.characters[nid]
+                age = w.age_of(nid)
+                f = ch.get("gender") == "female"
+                tag = (("젊은 " if age < 30 else "늙수그레한 " if age >= 50 else "중년의 ") + ("여인" if f else "사내"))
+                if tag in used:
+                    face = ((ch.get("appearance") or {}).get("face") or "").split(" ")[0]
+                    tag = (face + " 얼굴의 " + ("여인" if f else "사내")) if face else tag + " 하나"
+                used.add(tag)
+                c["label"] = c["label"].replace(nm, f"{nm}({tag})", 1)
+        return cands
+
+    def _night_cands(self, cands):
+        out = [c for c in cands if not c["id"].startswith(self.NIGHT_OFF)]
+        if len(out) < 2:
+            return cands
+        for c in out:
+            if c["id"] == "rest":
+                c["label"] = "잠자리에 들어 날이 밝기를 기다린다"
+        return out
+
     def _present(self, scene, cands, chosen_text):
         w = self.world
         self._scene_now = scene
         self.notice = ""
+        if w is not None:
+            cands = self._distinct_talk(cands)
+            cands = self._hold_time(cands)
+            if w.phase == "world" and w.part == 3:
+                cands = self._night_cands(cands)
+        if scene.get("facts"):
+            scene = dict(scene, facts=_dedupe_facts(scene["facts"]))
         narration, choices = None, None
         if settings.public_settings()["has_key"] and settings.usage_status()["blocked"]:
             self.notice = "오늘 AI 사용 한도를 넘어서 이번 장면은 기본 문장으로 보여드려요."
@@ -978,13 +1273,31 @@ class Game:
                 # 외모 일관성 검사: 기록과 어긋나면 한 번만 고쳐 쓰게 한다
                 # 서술자 규칙이 본문에 새어 나오거나('엔진 사실에 따라…') '내가'로 쓰면 한 번 고쳐 쓰게 한다
                 bad = _meta_issue(narration or "")
+                kin_bad = _kin_wrong(w, narration or "")
+                if kin_bad and not bad:
+                    bad = "식구에게 엉뚱한 이름을 붙였다(" + ", ".join(x for x, _ in kin_bad) + "). 식구는 호칭('아버지' 등)으로만 부를 것"
+                if not bad:
+                    ghost = _absent_kin(w, narration or "", self._scene_npcs(scene), scene.get("facts", []))
+                    if ghost:
+                        bad = "이 자리에 없는 식구(" + ", ".join(ghost) + ")를 장면에 등장시켰다. [등장 인물]과 [사실]에 있는 사람만 쓸 것"
+                if not bad:
+                    wrong_n = _wrong_numbers(narration or "", list(scene.get("facts", [])) + [c["label"] for c in cands]
+                                             + [s["text"] for s in w.story[-2:]], w)
+                    if wrong_n:
+                        bad = "[사실]에 없는 값을 지어냈다(" + ", ".join(wrong_n[:3]) + "). 돈·값·날수는 [사실]에 적힌 것만 그대로 쓸 것"
+                if not bad and w.story:
+                    import re as _re
+                    facts_flat = _re.sub(r"\s", "", " ".join(scene.get("facts", [])))
+                    reps = [h for h in _repeats(narration or "", [s["text"] for s in w.story[-3:]]) if h not in facts_flat]
+                    if len(reps) >= 2:
+                        bad = "앞 장면들과 같은 구절을 되풀이했다(" + ", ".join(reps[:4]) + "). 같은 묘사 대신 새 행동·새 감각으로"
                 if bad:
                     fix = text + f"\n\n[고칠 점] 앞서 쓴 글에 {bad}. 이야기 속 문장만, 2인칭 '당신'으로 다시 쓸 것."
                     n2, c2, _ = claude.narrate(fix, ids, simple=simple)
-                    if n2 and not _meta_issue(n2):
+                    if n2 and not _meta_issue(n2) and not _kin_wrong(w, n2):
                         narration, ai_choices = n2, c2
                     else:
-                        narration = _strip_meta(narration or "")
+                        narration = _fix_kin(w, _strip_meta(narration or ""))
                     w.log_event("narration_check", [], ["서술 규칙 새어 나옴: " + bad], visibility="secret", source="서술")
                 issues = looks.check_text(w, narration or "", self._scene_npcs(scene))
                 if issues:

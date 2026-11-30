@@ -425,9 +425,9 @@ def _illness_death(world, ch):
         days = max(1, world.date - ill.get("since", world.date))
         worst = DISEASES[ill["kind"]]["texts"][2]
         if days <= 3:
-            lead = f"병은 무섭도록 빨리 번졌다. 하루 만에 {worst}. 자리에 누운 지 {'이튿날' if days <= 1 else f'{days}일째'}, "
+            lead = f"병은 무섭도록 빨리 번졌다. 하루 만에 {worst}. 자리에 누운 지 {calendar.nth_day(max(2, days))}, "
         else:
-            lead = f"병은 날이 갈수록 깊어졌다. {worst}. 끝내 자리에서 일어나지 못한 채 앓은 지 {days}일째 되던 날, "
+            lead = f"병은 날이 갈수록 깊어졌다. {worst}. 끝내 자리에서 일어나지 못한 채 앓은 지 {calendar.nth_day(days)} 되던 날, "
         player_dies(world, f"{josa(kind, '을/를')} 이기지 못하고 숨을 거두었다", lead=lead)
         return
     from engine.simulation import _die
@@ -551,7 +551,7 @@ def healer_of(world, rid):
     c["occupation"] = "고을 의원"
     L["healers"][rid] = c["id"]
     if quack:
-        world.log_event("quack", [c["id"]], [f"{{p:{c['id']}}}은(는) 의술이 형편없는 돌팔이다"], visibility="secret", region=rid)
+        world.log_event("quack", [c["id"]], [f"{{p:{c['id']}|은/는}} 의술이 형편없는 돌팔이다"], visibility="secret", region=rid)
     return c
 
 
@@ -755,11 +755,15 @@ def _match_candidates(world):
         out.append(("v_match_yes", "혼담을 받아들인다" + (f" (예물 {v['price']:,}전)" if male else "")))
     else:
         out.append(("v_match_debt", f"빚을 내서라도 예물 {v['price']:,}전을 마련해 혼담을 받아들인다"))
-    out.append(("v_match_look", "먼저 먼발치에서라도 그 사람을 보고 싶다고 한다") if not v.get("asked")
-               else ("v_match_ask", "그 집안 형편과 사람 됨됨이를 꼬치꼬치 캐묻는다"))
+    # 점검: '캐묻는다'·'다른 혼처는 없느냐'를 고르고도 같은 선택지가 또 나오던 것 — 한 번씩만 (다른 혼처는 두 번까지)
+    if not v.get("asked"):
+        out.append(("v_match_look", "먼저 먼발치에서라도 그 사람을 보고 싶다고 한다"))
+    elif not v.get("asked2"):
+        out.append(("v_match_ask", "그 집안 형편과 사람 됨됨이를 꼬치꼬치 캐묻는다"))
     if male and not v.get("haggled"):
         out.append(("v_match_haggle", "예물이 과하다며 깎아 달라고 한다"))
-    out.append(("v_match_other", "다른 혼처는 없느냐고 묻는다"))
+    if v.get("others", 0) < 2:
+        out.append(("v_match_other", "다른 혼처는 없느냐고 묻는다"))
     out.append(("v_match_no", "아직 혼인할 생각이 없다며 돌려보낸다"))
     return out
 
@@ -779,6 +783,7 @@ def _match_resolve(world, aid):
         facts.append(f"매파를 따라 그 집 담장 너머로, 우물가에 나온 {'규수' if c['gender'] == 'female' else '신랑감'}를 먼발치에서 보았다.")
         return {"scene_type": "first_meeting", "facts": facts, "focus_npc": c["id"]}
     if aid == "v_match_ask":
+        v["asked2"] = True
         sharp = p["attributes"]["지력"] + rng.randrange(-20, 21)
         pr = c["personality"]
         if sharp >= 55:
@@ -805,9 +810,10 @@ def _match_resolve(world, aid):
             world.adjust(c["id"], p["id"], affection=-3)
         return {"scene_type": "visit", "facts": facts, "focus_npc": v["npc"]}
     if aid == "v_match_other":
+        v["others"] = v.get("others", 0) + 1
         nv = _make_match(world, exclude=c["id"])
         if nv and rng.random() < 0.6:
-            v.update({"cand": nv["cand"], "price": nv["price"], "asked": False})
+            v.update({"cand": nv["cand"], "price": nv["price"], "asked": False, "asked2": False, "haggled": False})
             facts.append(f"{josa(mm, '은/는')} 입맛을 다시더니 다른 혼처 하나를 꺼냈다.")
             facts += _match_intro(world)[1:]
             return {"scene_type": "visit", "facts": facts, "focus_npc": v["npc"]}
@@ -1391,11 +1397,11 @@ def _raise(world, cid, kind):
     if kind == "학문":
         if rng.random() < 0.35 + (p["attributes"]["지력"] - 50) / 200:
             k["attributes"]["지력"] = clamp(k["attributes"]["지력"] + 1, 1, 100)
-        return [f"{passed}일 동안 {nm}에게 효경과 급취편을 읽혔다." + (" 제법 글자를 짚어 읽는다." if up["학문"] > 40 else " 아직은 몸을 배배 꼰다.")]
+        return [f"{calendar.days_words(passed)} 동안 {nm}에게 효경과 급취편을 읽혔다." + (" 제법 글자를 짚어 읽는다." if up["학문"] > 40 else " 아직은 몸을 배배 꼰다.")]
     if kind == "무예":
         if rng.random() < 0.35 + (p["attributes"]["무력"] - 50) / 200:
             k["attributes"]["무력"] = clamp(k["attributes"]["무력"] + 1, 1, 100)
-        return [f"{passed}일 동안 {nm}에게 활 쥐는 법과 창 내지르는 법을 가르쳤다." + (" 팔뚝에 제법 힘이 붙었다." if up["무예"] > 40 else "")]
+        return [f"{calendar.days_words(passed)} 동안 {nm}에게 활 쥐는 법과 창 내지르는 법을 가르쳤다." + (" 팔뚝에 제법 힘이 붙었다." if up["무예"] > 40 else "")]
     k["personality"]["사교"] = clamp(k["personality"]["사교"] + 1, 0, 100)
     return [f"{josa(nm, '을/를')} 목말 태우고 개울가에 나가 하루를 보냈다. 아이가 까르르 웃었다."]
 
@@ -1573,7 +1579,7 @@ def _obituary_resolve(world, aid):
             _end(world)
             passed = pass_days(world, d, traveling=True) if d else 0
             p["location"] = v["home"]
-            facts.append(f"밤낮을 가리지 않고 {passed}일을 달려 고향에 닿았다." if passed else "곧장 집으로 달려갔다.")
+            facts.append(f"밤낮을 가리지 않고 {josa(calendar.days_words(passed), '을/를')} 달려 고향에 닿았다." if passed else "곧장 집으로 달려갔다.")
             mourner = next((c for c in _kin(world) if c["alive"] and c.get("location") == v["home"]), dead)
             ensure(world)["queue"].insert(0, {"type": "funeral", "npc": mourner["id"], "dead": dead["id"], "share": v["share"],
                                              "where": v["home"], "not_before": world.date, "late": True,
@@ -2084,7 +2090,7 @@ def household_view(world):
             if _title(world, c) in ("아들", "딸"):
                 note.append(f"{age}살" + (f", 아명 {c['nick']}" if c.get("nick") and age <= 8 else "") + (", 첩의 소생" if c.get("seo") else ""))
                 if c.get("spouse") in world.characters:
-                    note.append(f"{world.characters[c['spouse']]['name']}와(과) 혼인함")
+                    note.append(f"{josa(world.characters[c['spouse']]['name'], '과/와')} 혼인함")
             if c.get("illness"):
                 note.append(illness_text(c) if c.get("location") == p.get("location") else "앓고 있다는 기별이 왔다")
             if c.get("pregnant") and c["pregnant"].get("told"):

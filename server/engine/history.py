@@ -10,7 +10,7 @@ source: 정사 / 연의 / 정사+연의
 from data.regions import travel_days
 from engine import calendar
 from engine import offices as OF
-from engine.world import clamp
+from engine.world import clamp, josa
 
 YELLOW_REGIONS = ["georok", "hagan", "anpyeong", "cheongha", "jungsan", "sangsan", "joguk", "wigun",
                   "yeongcheon", "yeonam", "namyang", "jinguk"]
@@ -259,7 +259,7 @@ def _daxing(world):
         text = ("탁현의 의용군이 대흥산 아래에서 정원지의 무리를 크게 깨뜨렸다. 붉은 얼굴의 장수가 단칼에 적장을 베고, "
                 "범 수염의 사내가 부장을 찔러 떨어뜨렸다고들 한다.")
     else:
-        text = (f"탁현의 의용군이 대흥산 아래에서 황건을 크게 깨뜨렸다. 적장 정원지는 의용군의 {world.player['name']}이(가) 베었다고 한다."
+        text = (f"탁현의 의용군이 대흥산 아래에서 황건을 크게 깨뜨렸다. 적장 정원지는 의용군의 {josa(world.player['name'], '이/가')} 베었다고 한다."
                 if (c and "일기토" in (c.get("death_cause") or "")) else "탁현의 의용군이 대흥산 아래에서 황건을 크게 깨뜨렸다.")
     if a:
         a["alive"] = False

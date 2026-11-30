@@ -56,3 +56,50 @@ def season(o):
 
 def years_between(a, b):
     return (b - a) // DAYS_PER_YEAR
+
+
+_ONES = ["", "하루", "이틀", "사흘", "나흘", "닷새", "엿새", "이레", "여드레", "아흐레"]
+
+
+def days_words(n):
+    """이야기 글의 날수: 2 → '이틀', 13 → '열사흘', 15 → '보름', 24 → '스무나흘'. 서른 날부터는 숫자."""
+    n = int(n)
+    if n == 15:
+        return "보름"
+    if 1 <= n <= 9:
+        return _ONES[n]
+    if n == 10:
+        return "열흘"
+    if 11 <= n <= 19:
+        return "열" + _ONES[n - 10]
+    if n == 20:
+        return "스무 날"
+    if 21 <= n <= 29:
+        return "스무" + _ONES[n - 20]
+    # 서른 날 넘게는 달로 어림한다 (점검: '31일 동안 백파적을 쫓았지만')
+    if n == 30:
+        return "한 달"
+    if n < 45:
+        return "한 달 남짓"
+    if n < 60:
+        return "달포"
+    months = {2: "두 달", 3: "석 달", 4: "넉 달", 5: "다섯 달", 6: "반년"}
+    m = n // 30
+    if m in months:
+        return months[m] + ("" if n % 30 < 5 else " 남짓")
+    if n < 360:
+        return f"{m}달"
+    return f"{n // 360}년" + (" 남짓" if n % 360 >= 30 else "")
+
+
+def nth_day(n):
+    """'○일째': 1 → '첫날', 2 → '이튿날', 3 → '사흘째'."""
+    n = int(n)
+    if n <= 1:
+        return "첫날"
+    if n == 2:
+        return "이튿날"
+    if n >= 30:
+        # '한 달째', '석 달째', '반년째' ('남짓째'는 어색하다)
+        return days_words(n).replace(" 남짓", "").replace("달포", "한 달 보름") + "째"
+    return days_words(n) + "째"

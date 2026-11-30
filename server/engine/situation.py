@@ -6,6 +6,7 @@
 - AI 맞춤 선택지(ctx:): AI가 장면을 읽고 지어낸 작은 행동(말·살핌·묻기·작은 몸짓). 큰일은 일어나지 않는다.
 """
 
+from engine import calendar
 from engine.world import josa
 
 RELEASE_DAYS = 12   # 옥에서 풀려난 뒤 몸을 사리는 기간
@@ -89,7 +90,7 @@ def resolve(world, aid):
     if aid == "sit_mend":
         days = pass_days(world, 5)
         p["health"] = min(100, p["health"] + 6 * days)
-        return {"scene_type": "time_skip", "facts": [f"{days}일 동안 집에 누워 지냈다. 상처에 쑥뜸을 뜨고 묽은 죽으로 끼니를 이었다. 몸이 조금씩 제자리를 찾아 갔다."]}
+        return {"scene_type": "time_skip", "facts": [f"{calendar.days_words(days)} 동안 집에 누워 지냈다. 상처에 쑥뜸을 뜨고 묽은 죽으로 끼니를 이었다. 몸이 조금씩 제자리를 찾아 갔다."]}
     cs = my_case(world)
     if aid == "sit_low":
         pass_days(world, 3)

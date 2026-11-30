@@ -163,7 +163,7 @@ def from_duel(world, foe, killed):
     famous = foe.get("historical") and foe.get("importance", 3) <= 1
     tier = 3 if famous else 2 if foe.get("historical") else 1
     verb = "단칼에 베었다" if killed else "사로잡았다"
-    text = f"{{name}}이 일기토에서 {foe['name']}을(를) {verb}더라"
+    text = f"{{name}}이 일기토에서 {josa(foe['name'], '을/를')} {verb}더라"
     kin = [c["id"] for c in world.characters.values() if c["alive"] and c["id"] != foe["id"]
            and ("가족" in world.rel(foe["id"], c["id"]).get("types", []) or c.get("spouse") == foe["id"])] if killed else []
     return add(world, tier, text, enemy_faction=foe.get("faction"), region=world.player.get("location"), haters=kin + ([foe["id"]] if not killed else []))

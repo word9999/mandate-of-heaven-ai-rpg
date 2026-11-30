@@ -993,7 +993,7 @@ def _justice_report(world, case_id):
     crime._arrest(world, cs, lead["perp"])
     for c in world.present_npcs()[:5]:
         world.adjust(c["id"], p["id"], respect=8, trust=5)
-    world.add_chronicle(f"억울한 일의 범인 {world.display_name(lead['perp'])}을(를) 관아에 고했다.")
+    world.add_chronicle(f"억울한 일의 범인 {josa(world.display_name(lead['perp']), '을/를')} 관아에 고했다.")
     return {"scene_type": "routine", "facts": [f"관아에 그 일을 낱낱이 고했다. 사흘 뒤 {josa(world.display_name(lead['perp']), '이/가')} 붙잡혀 갔다. 고을 사람들이 당신을 다시 보았다."]}
 
 
@@ -1048,7 +1048,7 @@ def threaten(world, victim, cs):
                 cs.setdefault("witnesses", []).append({"id": o["id"], "knows_face": True, "noticed": False, "stance": "소문",
                                                         "told": [], "silenced": False})
                 cs.setdefault("evidence", []).append("을러대는 소리를 들었다는 이웃의 말")
-                world.log_event("crime_truth", [p["id"], o["id"]], [f"[진실] 플레이어가 을러대는 소리를 {{p:{o['id']}}}이(가) 엿들었다 (사건 {cs['id']})"],
+                world.log_event("crime_truth", [p["id"], o["id"]], [f"[진실] 플레이어가 을러대는 소리를 {{p:{o['id']}|이/가}} 엿들었다 (사건 {cs['id']})"],
                                 visibility="secret", source="범죄")
     return facts
 

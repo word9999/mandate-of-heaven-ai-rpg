@@ -357,7 +357,7 @@ def _opening(world, foe):
                                      "아군 진에서 누군가 당신의 이름을 외치자, 그 소리가 물결처럼 번졌다."]))
     known = world.rel(p["id"], foe["id"])
     if known.get("resentment", 0) >= 30:
-        out.append(f"[마음] {fn}을(를) 보자 오래 묵은 원한이 끓어올랐다.")
+        out.append(f"[마음] {josa(fn, '을/를')} 보자 오래 묵은 원한이 끓어올랐다.")
     return out
 
 
@@ -488,6 +488,7 @@ def _variable(world, foe, facts):
     s = rng.choice(shooters)
     D["arrow_done"] = True
     sn = world.display_name(s["id"])
+    fn = world.display_name(foe["id"])  # 아군이 몰래 쏠 때 적장 이름 (없어서 NameError로 멈추던 것)
     loyal = s["personality"]["충성"] >= 85 and not any(t in s["traits"] for t in ("비겁", "간교"))
     why = "제 장수가 쓰러지는 것을 차마 보지 못한" if loyal else "공을 가로채려는"
     if in_danger == "foe":
@@ -581,11 +582,11 @@ def _turn(world, situ, facts):
         facts.append(f"{fn}의 {weapon_of(world, foe)[0]}이 당신의 가슴팍을 갈랐다. 당신은 땅에 떨어졌다.")
         if D["foe_resp"] < 30 and foe["personality"]["도덕"] < 60 and world.rng.random() < 0.6:
             p["alive"] = False
-            p["death_cause"] = f"{foe['name']}과(와)의 일기토에서 전사"
+            p["death_cause"] = f"{josa(foe['name'], '과/와')}의 일기토에서 전사"
             world.phase = "dead"
             world.duel = None
             world.battle = None
-            world.log_event("death", [p["id"], foe["id"]], [f"플레이어가 {{p:{foe['id']}}}과(와)의 일기토에서 죽었다"], cause="일기토")
+            world.log_event("death", [p["id"], foe["id"]], [f"플레이어가 {{p:{foe['id']}|과/와}}의 일기토에서 죽었다"], cause="일기토")
             return {"scene_type": "death", "facts": facts + [f"마지막으로 본 것은 내려오는 {weapon_of(world, foe)[0]}의 날이었다."]}
         facts.append(f"{josa(fn, '은/는')} 내리치지 않았다. 아군 병사들이 달려 나와 당신을 끌어 갔다.")
         return B._duel_back(world, facts)

@@ -5,7 +5,10 @@
 
 import json
 
-import anthropic
+try:
+    import anthropic  # AI 서술을 쓸 때만 필요 (pip install anthropic)
+except ImportError:  # 키 없이 기본 문장으로 할 때는 없어도 게임이 켜진다
+    anthropic = None
 
 import settings
 from narrator.prompts import SYSTEM_PROMPT
@@ -52,13 +55,19 @@ def _usage_dict(u):
 CHEAP_MODEL = "claude-haiku-5-5"
 
 
+def _client(api_key):
+    if anthropic is None:
+        raise NarratorError("AI 서술을 쓰려면 anthropic 패키지가 필요해요 (명령: pip install anthropic).", "no_pkg")
+    return anthropic.Anthropic(api_key=api_key, timeout=90.0, max_retries=2)
+
+
 def narrate(scene_text, candidate_ids, simple=False):
     """returns (narration, [{"id","text"}...], cost_krw)
     simple=True이고 설정에서 '섞어 쓰기'가 켜져 있으면, 비싼 모델 대신 Haiku로 쓴다 (사람이 나오지 않는 단순한 장면)."""
     s = settings.load_settings()
     if not s["api_key"]:
         raise NarratorError("API 키가 없습니다.", "no_key")
-    client = anthropic.Anthropic(api_key=s["api_key"], timeout=90.0, max_retries=2)
+    client = _client(s["api_key"])
     model = s["model"]
     if simple and s.get("mix_cheap", True) and model != CHEAP_MODEL:
         model = CHEAP_MODEL
@@ -107,7 +116,7 @@ def ask_json(system, user, schema, max_tokens=2500):
         raise NarratorError("API 키가 없습니다.", "no_key")
     if settings.usage_status()["blocked"]:
         raise NarratorError("오늘 AI 사용 한도를 넘었어요.", "limit")
-    client = anthropic.Anthropic(api_key=s["api_key"], timeout=90.0, max_retries=2)
+    client = _client(s["api_key"])
     params = dict(model=s["model"], max_tokens=max_tokens,
                   system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                   messages=[{"role": "user", "content": user}],

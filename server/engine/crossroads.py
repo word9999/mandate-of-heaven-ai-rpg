@@ -293,7 +293,7 @@ def _cc_resolve(w, cid, role):
     p = _p(w)
     if cid == "x_join":
         if _roll(w, 0.08 + _attr(w, "무력") / 500):
-            kill(w, "dongzhuo", f"상부 침소에서 {p['name']}과(와) 조조의 칼에 죽었다")
+            kill(w, "dongzhuo", f"상부 침소에서 {josa(p['name'], '과/와')} 조조의 칼에 죽었다")
             dz = K(w, "dongzhuo")
             from engine import death
             death.record(w, dz, kind="살해", killer=p["id"])

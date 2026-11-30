@@ -646,7 +646,7 @@ def _investigate(world, cs):
             return
     if world.date - cs["date"] > 150:
         cs["status"] = "cold"
-        world.log_event("case_cold", [cs["victim"]], [f"사건 {cs['id']}은(는) 범인을 찾지 못한 채 묻혔다"], visibility="secret")
+        world.log_event("case_cold", [cs["victim"]], [f"사건 {josa(str(cs['id']), '은/는')} 범인을 찾지 못한 채 묻혔다"], visibility="secret")
 
 
 def _arrest(world, cs, who):
@@ -667,7 +667,7 @@ def _arrest(world, cs, who):
     cs["status"] = "punished"
     if cs["type"] == "murder":
         _die(world, c, f"{CRIME_NAME[cs['type']]} 죄로 저잣거리에서 처형됨",
-             text=f"{{p:{who}|이/가}} {{p:{cs['victim']}}}을(를) 죽인 죄로 붙잡혀 저잣거리에서 목이 베였다.")
+             text=f"{{p:{who}|이/가}} {{p:{cs['victim']}|을/를}} 죽인 죄로 붙잡혀 저잣거리에서 목이 베였다.")
     else:
         c["health"] = clamp(c["health"] - rng.randrange(20, 40), 1, 100)
         c.setdefault("injuries", []).append("곤장 자국")
@@ -685,7 +685,7 @@ def _arrest(world, cs, who):
         if true:
             pass
         elif cs.get("framed") == who:
-            world.add_chronicle(f"{world.display_name(who)}이(가) 내 죄를 뒤집어쓰고 벌을 받았다.")
+            world.add_chronicle(f"{josa(world.display_name(who), '이/가')} 내 죄를 뒤집어쓰고 벌을 받았다.")
 
 
 def _npc_crimes(world):
@@ -742,7 +742,7 @@ def probe(world, cid):
         if rng.random() < 0.3 + sharp / 2:
             found.append(e)
     talked = [w_ for w_ in cs["witnesses"] if w_["stance"] in ("소문", "고발") or (w_["stance"] == "침묵" and rng.random() < 0.15)]
-    facts.append(f"{passed}일 동안 그날 일을 물으며 다녔다.")
+    facts.append(f"{calendar.days_words(passed)} 동안 그날 일을 물으며 다녔다.")
     if found:
         facts.append("눈에 걸린 것: " + ", ".join(found) + ".")
     guess = None
@@ -763,7 +763,7 @@ def probe(world, cid):
     if guess:
         cs.setdefault("player_guess", guess)
         cs["player_guess"] = guess
-        world.log_event("probe", [p["id"], guess], [f"플레이어가 사건 {cs['id']}의 범인으로 {{p:{guess}}}을(를) 의심하게 됨 "
+        world.log_event("probe", [p["id"], guess], [f"플레이어가 사건 {cs['id']}의 범인으로 {{p:{guess}|을/를}} 의심하게 됨 "
                                                      f"({'맞음' if guess == cs['perp'] else '틀림'})"], visibility="secret")
         cs["probed_done"] = True
         world.visit = {"type": "blackmail", "npc": guess, "case": cs["id"], "mode": "revenge", "asked": False, "day": world.date, "intro_done": True}
@@ -837,7 +837,7 @@ def visit_resolve(world, aid):
         elif aid == "v_rv_kill":
             end()
             res = _do_violence(world, c, "ambush", kill=True)
-            world.log_event("revenge", [p["id"], c["id"]], [f"플레이어가 사건 {cs['id']}의 복수로 {{p:{c['id']}}}을(를) 해침 "
+            world.log_event("revenge", [p["id"], c["id"]], [f"플레이어가 사건 {cs['id']}의 복수로 {{p:{c['id']}|을/를}} 해침 "
                                                              f"({'진범' if c['id'] == cs['perp'] else '진범이 아니었음'})"], visibility="secret")
             return {"scene_type": "crime", "facts": res["facts"]}
         else:
@@ -1049,7 +1049,7 @@ def arrest_resolve(world, aid):
             if rng.random() < (0.7 if r["affection"] >= 20 else 0.35):
                 s -= 30
                 world.adjust(o["id"], p["id"], trust=-5)
-                world.log_event("alibi", [p["id"], o["id"]], [f"[진실] {{p:{o['id']}}}이(가) 플레이어의 거짓 알리바이를 서 줌 (사건 {cs['id']})"], visibility="secret")
+                world.log_event("alibi", [p["id"], o["id"]], [f"[진실] {{p:{o['id']}|이/가}} 플레이어의 거짓 알리바이를 서 줌 (사건 {cs['id']})"], visibility="secret")
                 facts.append(f"{josa(o['name'], '이/가')} 그날 밤 둘이 성문 곁 초소에서 밤을 새웠다고 말했다. 목소리가 조금 떨렸다.")
             else:
                 s += 25
@@ -1075,7 +1075,7 @@ def arrest_resolve(world, aid):
         m = mates[0]
         r = world.rel(m["id"], p["id"])
         if r["affection"] >= 25 and m["personality"]["도덕"] < 60 and rng.random() < 0.45:
-            world.log_event("let_go", [p["id"], m["id"]], [f"[진실] {{p:{m['id']}}}이(가) 플레이어를 놓아줌"], visibility="secret")
+            world.log_event("let_go", [p["id"], m["id"]], [f"[진실] {{p:{m['id']}|이/가}} 플레이어를 놓아줌"], visibility="secret")
             facts.append(f"{josa(m['name'], '은/는')} 이를 악물더니 오랏줄을 헐겁게 맸다. '뒷간 간다 하고 나가라. 나는 모르는 일이다.'")
             facts.append(_flee(world, cs))
             return {"scene_type": "danger_resolved", "facts": facts}

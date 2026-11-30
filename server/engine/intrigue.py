@@ -59,7 +59,7 @@ def accuse(world, cid, false_charge):
         _injure_simple(p, 20, "곤장 자국")
         facts.append("그러나 말이 앞뒤가 맞지 않았다. 거짓 고발이 드러나 곤장을 맞고 쫓겨났다.")
         world.adjust(cid, p["id"], resentment=40)
-        world.add_chronicle(f"{tname}을(를) 거짓으로 고발했다가 드러나 벌을 받았다.")
+        world.add_chronicle(f"{josa(tname, '을/를')} 거짓으로 고발했다가 드러나 벌을 받았다.")
         return facts
     if believed:
         if charge.startswith("황건"):
@@ -85,7 +85,7 @@ def accuse(world, cid, false_charge):
                     facts.append(f"{josa(tname, '은/는')} 자리를 잃었다.")
             facts.append(f"{josa(tname, '이/가')} 관아에 끌려가 매를 맞고 재물을 빼앗겼다.")
         world.adjust(judge["id"], p["id"], trust=6)
-        world.add_chronicle(f"{tname}을(를) 고발했다.")
+        world.add_chronicle(f"{josa(tname, '을/를')} 고발했다.")
     else:
         facts.append(f"{josa(world.display_name(judge['id']), '은/는')} 증거가 없다며 대수롭지 않게 넘겼다.")
         if rng.random() < 0.4:
@@ -208,7 +208,7 @@ def truce_with_band(world, foe_aid):
     if rng.random() < 0.3 + p["attributes"]["매력"] / 300 + p["attributes"]["정치"] / 400:
         world.truces.append([mine["id"], foe["id"]])
         world.flags["suspected"] = world.flags.get("suspected", 0) + 1
-        world.log_event("truce", [p["id"]], [f"플레이어가 {foe['name']}과(와) 서로 치지 않기로 약조함"], visibility="private", source="외교")
+        world.log_event("truce", [p["id"]], [f"플레이어가 {josa(foe['name'], '과/와')} 서로 치지 않기로 약조함"], visibility="private", source="외교")
         return [f"{foe['name']}의 우두머리와 술잔을 나누고, 서로의 고을을 넘보지 않기로 약조했다.",
                 "그 사실이 관아에 알려지면 황건과 한통속이라는 소리를 들을지도 모른다."]
     return [f"{foe['name']}의 우두머리는 약조 따위는 필요 없다며 비웃었다."]
@@ -319,7 +319,7 @@ def daily(world):
             c["location"] = c.get("home")
             world.log_event("betrayal", [c["id"], p["id"]], [f"거짓으로 항복했던 {{p:{c['id']}|이/가}} 달아났다"
                                                               + (f" (플레이어의 돈 {stolen}전을 훔침)" if stolen else "")], source="배신")
-            world.witnessed.append({"text": f"항복해 왔던 {world.display_name(c['id'])}이(가) 밤사이 사라졌다." + (f" 당신의 전대에서 {stolen}전도 함께 사라졌다." if stolen else "")})
+            world.witnessed.append({"text": f"항복해 왔던 {josa(world.display_name(c['id']), '이/가')} 밤사이 사라졌다." + (f" 당신의 전대에서 {stolen}전도 함께 사라졌다." if stolen else "")})
 
 
 def _make_general(world, region):

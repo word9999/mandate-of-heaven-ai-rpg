@@ -706,7 +706,7 @@ def farm_action(world, aid):
             L["late"] = True
         p["exp"]["노동"] = p["exp"].get("노동", 0) + passed
         p["health"] = clamp(p["health"] - passed // 6, 30, 100)
-        facts.append(f"{passed}일 동안 쟁기를 끌고 흙을 뒤집어, 밭 {done}무에 씨를 뿌렸다.")
+        facts.append(f"{calendar.days_words(passed)} 동안 쟁기를 끌고 흙을 뒤집어, 밭 {done}무에 씨를 뿌렸다.")
         if p.get("goods", {}).get("ox"):
             facts.append("소가 앞에서 묵묵히 쟁기를 끌어 주었다.")
         if can < rem and done == can:
@@ -719,7 +719,7 @@ def farm_action(world, aid):
         L["weeds"] += 1
         L["last_weed"] = world.date
         p["health"] = clamp(p["health"] - 2, 30, 100)
-        facts.append(f"{passed}일 동안 땡볕 아래 허리를 굽혀 김을 맸다. 잡초를 뽑아낸 이랑마다 싹이 고르게 섰다.")
+        facts.append(f"{calendar.days_words(passed)} 동안 땡볕 아래 허리를 굽혀 김을 맸다. 잡초를 뽑아낸 이랑마다 싹이 고르게 섰다.")
         k, q = harvest_of(world, REGIONS[rid]["province"], _ymd(world)[0])
         if q < 0.6:
             facts.append({"가뭄": "그러나 하늘이 비를 내리지 않는다. 잎 끝이 누렇게 말라 간다.",
@@ -740,7 +740,7 @@ def farm_action(world, aid):
         add_granary(p, rid, grain)
         L["fert_known"] = True
         p["exp"]["노동"] = p["exp"].get("노동", 0) + passed
-        facts.append(f"{passed}일 동안 낫질을 하고 이삭을 털어, 곡식 {grain}곡을 거두어 곳간에 들였다.")
+        facts.append(f"{calendar.days_words(passed)} 동안 낫질을 하고 이삭을 털어, 곡식 {grain}곡을 거두어 곳간에 들였다.")
         per = grain / max(done, 1)
         if per >= 3.2:
             facts.append("이삭마다 낟알이 꽉 찼다. 마당에 쌓인 볏단을 보며 절로 웃음이 났다.")

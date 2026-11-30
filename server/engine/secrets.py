@@ -59,18 +59,21 @@ def candidates(world, npc):
     kind, _ = s
     r = world.rel(world.player_id, npc["id"])
     told = npc["id"] in (r.get("secret_told") or [])
+    # 이미 한 일은 다시 띄우지 않는다 (항연 판: 입단속을 부탁해 '알았다'는 답을 듣고도 같은 선택지가 또 나왔다)
+    done = {k for k, d in (r.get("sec_done") or {}).items() if world.date - d <= FRESH}
     who = role(world, npc)
     out = []
     if not told:
         what = {"yellow": "오늘 밤 뒷산 모임에서 있었던 일을 털어놓는다", "crime": "숨겨 온 일을 털어놓는다",
                 "desert": "군을 버리고 달아나 왔다고 털어놓는다"}[kind]
         out.append({"id": "c_sec_tell", "label": what, "hint": "비밀을 나눈다. 그 뒤는 상대에게 달렸다"})
-    if kind == "yellow" and who == "peer" and npc.get("faction") != "황건":
+    if kind == "yellow" and who == "peer" and npc.get("faction") != "황건" and "invite" not in done:
         out.append({"id": "c_sec_invite", "label": "너도 함께 두건을 쓰자고 넌지시 권한다", "hint": "끌어들인다"})
-    out.append({"id": "c_sec_hush", "label": {"elder": "누가 무얼 묻거든 모르는 일로 해 달라고 조용히 부탁드린다",
-                                             "young": "오늘 본 것은 아무한테도 말하지 말라고 새끼손가락을 건다",
-                                             "peer": "누가 무얼 묻거든 아무것도 모른다고 하라고 이른다"}[who], "hint": "입단속"})
-    if not told:
+    if "hush" not in done:
+        out.append({"id": "c_sec_hush", "label": {"elder": "누가 무얼 묻거든 모르는 일로 해 달라고 조용히 부탁드린다",
+                                                 "young": "오늘 본 것은 아무한테도 말하지 말라고 새끼손가락을 건다",
+                                                 "peer": "누가 무얼 묻거든 아무것도 모른다고 하라고 이른다"}[who], "hint": "입단속"})
+    if not told and "keep" not in done and "hush" not in done:
         out.append({"id": "c_sec_keep", "label": "끝내 말을 꺼내지 못하고 " + ("이불을 덮어 준다" if who == "young" else "다른 이야기로 돌린다"),
                     "hint": "비밀은 혼자 안고 간다"})
     return out
@@ -86,6 +89,9 @@ def resolve(world, aid, npc):
     r_np = world.rel(npc["id"], p["id"])
     r_pn = world.rel(p["id"], npc["id"])
     young = world.age_of(npc["id"]) < 13
+    key = {"c_sec_keep": "keep", "c_sec_hush": "hush", "c_sec_tell": "tell", "c_sec_invite": "invite"}.get(aid)
+    if key:
+        r_pn.setdefault("sec_done", {})[key] = world.date
     if aid == "c_sec_keep":
         world.talking_to = None
         return [f"입술까지 차오른 말을 끝내 삼켰다. {josa(name, '은/는')} 아무것도 모른 채 " + ("다시 잠이 들었다." if young else "다른 이야기를 이었다.")

@@ -16,6 +16,8 @@ import shutil
 import subprocess
 import tempfile
 
+from engine.world import josa
+
 LONG_SHOT = 0.30      # 이보다 낮으면 '희박'
 IMPOSSIBLE = 0.01     # 이보다 낮으면 '불가능' (문제로 뒤집을 수 없음)
 FREQ = {"always": 1.0, "often": 0.6, "sometimes": 0.3}
@@ -99,7 +101,7 @@ def q_op_compound(r):
     k = r.choice([2, 3, 4, 5])
     v = r.randrange(3, 12) * k
     n = r.choice(NAMES)
-    return {"kind": "blank", "topic": "op", "diff": 2, "prompt": f"{n}가 {v // k}이(가) 되도록 빈칸에 연산자를 쓰시오.",
+    return {"kind": "blank", "topic": "op", "diff": 2, "prompt": f"{n}가 {josa(str(v // k), '이/가')} 되도록 빈칸에 연산자를 쓰시오.",
             "code": _main(f"int {n} = {v};\n{n} ___1___ {k};\nSystem.out.println({n}); // {v // k}"),
             "answers": [["/="]], "explain": "a /= k 는 a = a / k 와 같다."}
 

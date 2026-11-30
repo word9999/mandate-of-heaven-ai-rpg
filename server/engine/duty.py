@@ -8,6 +8,7 @@
 - 옥에 갇혔다 풀려나면 당번 명부에서 빠진다. 현위에게 빌어야 다시 선다.
 """
 
+from engine import calendar
 from engine.world import clamp, josa
 
 SOLDIER = "현의 병졸"
@@ -177,7 +178,7 @@ def resolve(world, aid):
     if aid == "duty_patrol":
         days = pass_days(world, 3)
         r = rng.random()
-        facts = [f"{days}일 동안 십장 {josa(cn, '을/를')} 따라 창을 메고 골목과 저잣거리를 돌았다."]
+        facts = [f"{calendar.days_words(days)} 동안 십장 {josa(cn, '을/를')} 따라 창을 메고 골목과 저잣거리를 돌았다."]
         if r < 0.25:
             from engine import towns
             if towns._won_fight(world, 40):
@@ -199,7 +200,7 @@ def resolve(world, aid):
     if aid == "duty_gate":
         days = pass_days(world, 3)
         r = rng.random()
-        facts = [f"{days}일 동안 성문 곁에 서서 드나드는 수레와 사람을 살폈다."]
+        facts = [f"{calendar.days_words(days)} 동안 성문 곁에 서서 드나드는 수레와 사람을 살폈다."]
         if r < 0.3:
             amt = rng.choice([30, 50])
             world.flags["duty_bribe"] = {"day": world.date, "amount": amt}

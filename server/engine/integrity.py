@@ -7,6 +7,7 @@
 from data.offices import OFFICES
 from data.regions import REGIONS
 from engine import calendar
+from engine.world import josa
 
 UNIQUE_REGION = ("taesu", "guksang", "hanamyun")   # 한 군·국에 한 사람
 UNIQUE_PROVINCE = ("jumok", "jasa")                # 한 주에 한 사람 (목과 자사가 겹치는 것은 '주의')
@@ -55,7 +56,7 @@ def check_world(w, limit=60):
             elif not s["alive"] and sp != pid:  # 죽은 주인공의 짝은 끝맺음을 위해 남겨 둔다
                 bad("혼인", f"{c['name']}: 죽은 사람이 아직 짝으로 남아 있음")
             elif s.get("spouse") != cid:
-                bad("혼인", f"{c['name']}와(과) {s['name']}: 한쪽만 짝으로 여김")
+                bad("혼인", f"{josa(c['name'], '과/와')} {s['name']}: 한쪽만 짝으로 여김")
             elif s["gender"] == c["gender"]:
                 bad("혼인", f"{c['name']}: 같은 성별끼리 혼인으로 기록됨")
             if age(c) < 16:
@@ -129,7 +130,7 @@ def check_world(w, limit=60):
         if a.get("commander") and not cmd:
             bad("군", f"{a['name']}: 장수가 세상에 없음")
         elif cmd and not cmd["alive"]:
-            bad("군", f"{a['name']}: 죽은 {cmd['name']}이(가) 아직 장수", "주의")
+            bad("군", f"{a['name']}: 죽은 {josa(cmd['name'], '이/가')} 아직 장수", "주의")
         for k in ("morale", "training"):
             if not (0 <= a.get(k, 50) <= 100):
                 bad("군", f"{a['name']}: {k} 값이 범위를 벗어남")
@@ -145,7 +146,7 @@ def check_world(w, limit=60):
         if c.get("historical") and not c["alive"]:
             d = c.get("death_cause") or ""
             if d in ("늙고 병들어 세상을 떠났다", "갑작스러운 병으로 세상을 떠났다", "병을 이기지 못하고 세상을 떠났다"):
-                bad("역사", f"역사 인물 {c['name']}이(가) 아무 까닭 없는 병으로 죽음")
+                bad("역사", f"역사 인물 {josa(c['name'], '이/가')} 아무 까닭 없는 병으로 죽음")
 
     # ---------- 사건 기록
     ids = [e["id"] for e in w.events]

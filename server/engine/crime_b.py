@@ -162,7 +162,7 @@ def _mark_victim(world, v, captive=None):
     if v["gender"] == "female" and world.age_of(v["id"]) <= 40 and not v.get("pregnant") and rng.random() < 0.05:
         v["pregnant"] = {"since": world.date, "due": world.date + rng.randrange(262, 282), "father": world.player_id,
                          "secret": True, "told": False}
-        world.log_event("pregnancy_secret", [v["id"], world.player_id], [f"[진실] {{p:{v['id']}}}이(가) 플레이어의 아이를 가졌다 (원치 않은 임신)"],
+        world.log_event("pregnancy_secret", [v["id"], world.player_id], [f"[진실] {{p:{v['id']}|이/가}} 플레이어의 아이를 가졌다 (원치 않은 임신)"],
                         visibility="secret", source="범죄")
     return tr
 
@@ -458,7 +458,7 @@ def hideout_resolve(world, aid):
         world.adjust(c["id"], p["id"], fear=3)
         if k["hate"] >= 40 and c["personality"]["대담"] >= 40 and not k["fake"]:
             k["fake"] = True  # 거짓으로 순종하며 경계가 풀리기를 기다린다 (플레이어는 모른다)
-            world.log_event("fake_obedience", [c["id"], p["id"]], [f"[진실] {{p:{c['id']}}}은(는) 겉으로만 순종하며 달아날 틈을 노린다"],
+            world.log_event("fake_obedience", [c["id"], p["id"]], [f"[진실] {{p:{c['id']}|은/는}} 겉으로만 순종하며 달아날 틈을 노린다"],
                             visibility="secret", source="범죄")
         if k["fake"]:
             k["shown_obedience"] += 1
@@ -488,7 +488,7 @@ def hideout_resolve(world, aid):
                     world.rel(p["id"], x)["knows_name"] = True
         else:
             facts.append(f"{josa(name, '은/는')} 피를 뱉으며 아무에게도 말하지 않았다고 했다. 참말인지는 알 수 없다.")
-        world.log_event("torture", [p["id"], c["id"]], [f"플레이어가 가둬 둔 {{p:{c['id']}}}을(를) 고문함"], visibility="secret")
+        world.log_event("torture", [p["id"], c["id"]], [f"플레이어가 가둬 둔 {{p:{c['id']}|을/를}} 고문함"], visibility="secret")
     elif aid == "h_violate":
         if not can_violate(world, c):
             facts.append("그럴 수는 없었다.")
@@ -654,7 +654,7 @@ def _secret_birth(world, mother):
     world.rel(mother["id"], kid["id"]).update({"met": True, "knows_name": True, "types": ["자식"],
                                               "affection": rng.choice([10, 30, 50]), "resentment": rng.choice([0, 10, 25])})
     world.log_event("birth_secret", [mother["id"], kid["id"], pg["father"]],
-                    [f"[진실] {{p:{mother['id']}}}이(가) 낳은 {{p:{kid['id']}}}의 친부는 {{p:{pg['father']}}}이다"],
+                    [f"[진실] {{p:{mother['id']}|이/가}} 낳은 {{p:{kid['id']}}}의 친부는 {{p:{pg['father']}}}이다"],
                     visibility="secret", source="범죄")
     world_event(world, "birth", [mother["id"], kid["id"]],
                 f"{{p:{mother['id']}|이/가}} {'아들' if g == 'male' else '딸'}을 낳았다. 아비가 누구인지 아무도 묻지 않았다. {{p:{mother['id']}}}도 말하지 않았다.",

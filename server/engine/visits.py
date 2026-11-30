@@ -135,8 +135,9 @@ def candidates(world):
         out = [("v_take", "돈을 받는다"),
                ("v_forgive", "어려울 텐데 넣어 두라며 돌려준다"),
                ("v_take_half", "반만 받고 나머지는 잊으라고 한다"),
-               ("v_interest", "이자까지 쳐서 달라고 한다"),
-               ("v_ask_life", "요즘 형편은 어떤지 묻는다")]
+               ("v_interest", "이자까지 쳐서 달라고 한다")]
+        if not (world.visit or {}).get("asked"):
+            out.append(("v_ask_life", "요즘 형편은 어떤지 묻는다"))  # 한 번 물었으면 다시 안 띄움
     return [{"id": i, "label": l, "hint": "찾아온 사람에게 하는 대답"} for i, l in out]
 
 
@@ -341,7 +342,7 @@ def resolve(world, aid):
                 p["wealth"] += earned
             adj(affection=8 if not pay else 5, trust=6)
             p["exp"]["노동"] = p["exp"].get("노동", 0) + passed
-            facts.append(f"{passed}일 동안 {name}의 일을 거들었다." + (f" 삯으로 {earned}전을 받았다." if earned else " 고맙다는 인사를 몇 번이고 들었다."))
+            facts.append(f"{calendar.days_words(passed)} 동안 {name}의 일을 거들었다." + (f" 삯으로 {earned}전을 받았다." if earned else " 고맙다는 인사를 몇 번이고 들었다."))
             world.phase = "world"
             if world.visit:  # 일하는 사이 또 누가 찾아옴
                 world.phase = "visit"
@@ -413,7 +414,7 @@ def resolve(world, aid):
                 p["faction"] = "반란군"
                 M.set_rank(world, a["id"], p["id"], "군사마", appointer=ch["name"])
                 facts.append(f"새벽, 장수의 막사에 불이 붙었다. {josa(name, '이/가')} 장수의 머리를 들고 나왔다. 이 군은 이제 반란군이다.")
-                world.add_chronicle(f"{name}과(와) 함께 병변을 일으켜 장수를 죽였다.")
+                world.add_chronicle(f"{josa(name, '과/와')} 함께 병변을 일으켜 장수를 죽였다.")
             else:
                 facts.append("일은 새어 나갔다. 새벽에 들이닥친 친위병들에게 둘 다 붙잡혔다.")
                 ch["alive"] = False
