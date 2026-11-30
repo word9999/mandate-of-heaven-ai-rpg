@@ -115,7 +115,8 @@ def expression_line(world, ch):
         return f"{josa(name, '은/는')} 당신을 알아보고 얼굴이 환해졌다. 걸음을 재촉해 다가왔다."
     if r["affection"] >= 20:
         return f"{josa(name, '은/는')} 반갑게 고개를 끄덕여 보였다."
-    if cur.get("expression") and cur["expression"] != "평온한 얼굴":
+    # 점검: 며칠 전 시비 끝의 '굴욕을 삼키는 얼굴'이 모병 시험 날까지 남아 있던 것 — 표정은 이틀이면 가신다
+    if cur.get("expression") and cur["expression"] != "평온한 얼굴" and world.date - ch.get("expr_date", -10 ** 6) <= 2:
         return f"{name}의 얼굴은 {cur['expression']}{'이었다' if A._bat(cur['expression']) else '였다'}."
     return None
 

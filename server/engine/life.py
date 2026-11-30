@@ -351,7 +351,10 @@ def _fall_ill(world, ch, kind, sev, cause=""):
                         visibility="private")
     else:
         if ch.get("location") == world.player.get("location") and _here(world):
-            world.witnessed.append({"text": f"{josa(_title(world, ch), '이/가')} 앓아누웠다. {DISEASES[kind]['texts'][0]}."})
+            # 증상 글은 앓는 사람 제 느낌이라('머리가 깨질 듯 아프다') 남이 앓을 때는 '…다며 끙끙 앓았다'로
+            sym = DISEASES[kind]["texts"][0]
+            sym = sym + "며 끙끙 앓았다" if kind not in ("중풍",) else sym
+            world.witnessed.append({"text": f"{josa(_title(world, ch), '이/가')} 앓아누웠다. {sym}."})
         else:
             ch["sick_unseen"] = True
         world.log_event("illness", [ch["id"]], [f"{{p:{ch['id']}|이/가}} {DISEASES[kind]['name']}에 걸림"], visibility="private")

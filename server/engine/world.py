@@ -182,6 +182,14 @@ class World:
                 f = ch.get("gender") == "female"
                 title = ("어린 계집아이" if f else "어린 사내아이") if age < 8 else ("소녀" if f else "소년") if age < 15 \
                     else ("젊은 아낙" if ch.get("spouse") else "처녀") if f and age < 30 else "젊은이" if age < 30 else ("아낙" if f else "사내")
+        if title and ch.get("historical") and ch.get("birth") is not None and self.age_of(cid) < 15:
+            # 점검: 184년에 아홉 살인 위연을 '기골이 센 젊은이'라 부르던 것 (인물 자료의 호칭은 자란 뒤 모습이다)
+            f = ch.get("gender") == "female"
+            kid = ("소녀" if f else "소년") if self.age_of(cid) >= 10 else ("어린 계집아이" if f else "어린 사내아이")
+            if "젊은이" in title:
+                title = title.replace("젊은이", kid)
+            elif any(k in title for k in ("장수", "무인", "선비", "모사", "사내", "장사꾼", "아낙", "부인", "관리", "호족")):
+                title = ("눈매가 야무진 " if self.age_of(cid) >= 10 else "") + kid
         return title or "낯선 사람"
 
     def list_name(self, cid):

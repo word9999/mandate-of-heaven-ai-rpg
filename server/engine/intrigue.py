@@ -25,7 +25,8 @@ def accuse_targets(world):
             continue
         back = world.rel(c["id"], p["id"])
         score = r["resentment"] + back["resentment"] - r["affection"] + (20 if c.get("faction") == "황건" else 0)
-        cands.append((score, c))
+        if score > 0:  # 점검: 아무 원한도 없는 이웃을 '재물을 빼돌린다고 고발한다'가 늘 떠 있던 것 — 맺힌 게 있는 사람만
+            cands.append((score, c))
     cands.sort(key=lambda x: -x[0])
     return [c for s, c in cands[:2]]
 

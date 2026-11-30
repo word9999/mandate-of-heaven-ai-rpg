@@ -514,7 +514,7 @@ def _done_youxia(w, d, oid):
         w.flags["youxia"] = n["id"]
         _fame(w, 1)
         p["personality"]["대담"] = clamp(p["personality"]["대담"] + 2, 0, 100)
-        return [f"술잔을 단숨에 비웠다. {n['name']}라는 그 사내가 껄껄 웃으며 어깨를 쳤다. '이제부터 형제다.'",
+        return [f"술잔을 단숨에 비웠다. {josa(n['name'], '이라는/라는')} 그 사내가 껄껄 웃으며 어깨를 쳤다. '이제부터 형제다.'",
                 "그날 밤 형제들과 어울려 새벽까지 마셨다. 고을 뒷골목의 사정이 하나둘 귀에 들어오기 시작했다."]
     if oid == "test":
         n["attributes"]["무력"] = max(n["attributes"]["무력"], 55)

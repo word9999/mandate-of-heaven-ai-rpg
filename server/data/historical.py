@@ -172,15 +172,23 @@ from data.figures184 import MORE_FIGURES  # noqa: E402
 HISTORICAL_FIGURES += MORE_FIGURES
 from data.figures189 import FIGURES_189  # noqa: E402
 
+for _f in FIGURES_189:
+    _f.setdefault("bio_year", 189)  # 이 해 무렵의 처지로 적은 해설 (그 전에는 본인 입으로 말하지 못한다)
 HISTORICAL_FIGURES += FIGURES_189
 from data.figures193 import FIGURES_193  # noqa: E402
 
+for _f in FIGURES_193:
+    _f.setdefault("bio_year", 193)  # 이 해 무렵의 처지로 적은 해설 (그 전에는 본인 입으로 말하지 못한다)
 HISTORICAL_FIGURES += FIGURES_193
 from data.figures201 import FIGURES_201  # noqa: E402
 
+for _f in FIGURES_201:
+    _f.setdefault("bio_year", 201)  # 이 해 무렵의 처지로 적은 해설 (그 전에는 본인 입으로 말하지 못한다)
 HISTORICAL_FIGURES += FIGURES_201
 from data.figures209 import FIGURES_209  # noqa: E402
 
+for _f in FIGURES_209:
+    _f.setdefault("bio_year", 209)  # 이 해 무렵의 처지로 적은 해설 (그 전에는 본인 입으로 말하지 못한다)
 HISTORICAL_FIGURES += FIGURES_209
 
 # 1단계 소식 목록. 3단계부터는 engine/history.py의 조건부 사건이 소식을 만든다.

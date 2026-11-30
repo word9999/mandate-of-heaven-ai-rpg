@@ -50,6 +50,7 @@ def _roll(world, p):
 
 
 def _set_expr(npc, text, world, cause):
+    npc["expr_date"] = world.date  # 그 표정이 생긴 날 (며칠 지나면 가신다)
     if npc.get("appearance"):
         A.change_current(npc["appearance"], "expression", text, cause, world.date_text(False))
 
@@ -407,6 +408,17 @@ def _conversation_candidates(world):
     npc = world.characters[world.talking_to]
     r = world.rel(world.player_id, npc["id"])
     family = "가족" in r["types"]
+    if world.age_of(npc["id"]) < 13:
+        # 점검: 열여덟 살이 여섯 살 아이(여몽)에게 '100전을 슬쩍 건넨다'·'시비를 건다'를 고르고 주먹에 나가떨어지던 것.
+        # 어린아이와는 아이에게 하듯 몇 마디만
+        kid = [{"id": "c_greet", "label": "쪼그려 앉아 이름을 묻는다" if not r["knows_name"] else "잘 지냈느냐고 머리를 쓰다듬는다",
+                "hint": "인사"}]
+        if r["knows_name"] and not family:
+            kid.append({"id": "c_self", "label": "어느 집 아이인지, 부모님은 뭘 하시는지 묻는다", "hint": "아이에 대해"})
+        if family:
+            kid.append({"id": "c_work", "label": "글자 몇 자를 가르쳐 주거나 놀아 준다", "hint": "아이와 보내는 시간"})
+        kid.append({"id": "c_bye", "label": "손을 흔들어 보내 준다" if not family else "머리를 쓰다듬고 자리에서 일어난다", "hint": "대화를 끝낸다"})
+        return kid
     out = [{"id": "c_greet", "label": "인사를 나누고 이름을 묻는다" if not r["knows_name"] else "요즘 어찌 지내는지 묻는다",
             "hint": "인사·근황"},
            {"id": "c_news", "label": "요즘 떠도는 소문을 묻는다", "hint": "소문"}]
@@ -617,13 +629,13 @@ def _hear_gossip(world, region, exclude=None):
     return None
 
 
-LOCAL_TALK = (
-    "쌀값이 또 올라 보리라도 섞어 먹어야겠다는 이야기",
-    "관아에서 올봄 요역을 일찍 부른다더라는 이야기",
-    "건너 마을 지주가 소작료를 한 말 더 올렸다는 이야기",
-    "누구네 소가 병이 나서 봄갈이를 어찌할지 모르겠다는 이야기",
-    "장마당 소금값이 길목마다 붙는 세금 때문에 곱절이 되었다는 이야기",
-    "태평도 도인이 병자 집을 돌며 부적 물을 먹였더니 열이 내렸다더라는 이야기",
+LOCAL_TALK = (  # 철을 타지 않는 말만 (가을에 '올봄 요역' 이야기가 나오지 않게). 그대로 '…늘어놓았다.' 앞에 붙는다
+    "쌀값이 또 올라 보리라도 섞어 먹어야겠다며",
+    "관아에서 요역을 또 부른다더라며",
+    "건너 마을 지주가 소작료를 한 말 더 올렸다며",
+    "누구네 소가 병이 나서 밭일을 어찌할지 모르겠다며",
+    "장마당 소금값이 길목마다 붙는 세금 때문에 곱절이 되었다며",
+    "태평도 도인이 병자 집을 돌며 부적 물을 먹였더니 열이 내렸다더라며",
 )
 
 
@@ -730,7 +742,7 @@ def rumor(world):
             if known:
                 facts.append(f"술꾼들은 요즘 고을이 다 아는 그 일({known[:80]})을 두고 저마다 한마디씩 보탰다. 겁내는 사람, 비웃는 사람, 입을 다무는 사람이 갈렸다.")
             else:
-                facts.append("옆자리에서는 " + world.rng.choice(LOCAL_TALK) + "가 오갔다.")
+                facts.append("옆자리에서는 누군가 " + world.rng.choice(LOCAL_TALK) + " 한숨을 쉬었다.")
     return {"scene_type": "routine", "facts": facts}
 
 
@@ -1299,7 +1311,9 @@ def _bio_pool(world, npc):
     if fam in ("아버지", "어머니", "할아버지", "할머니"):
         out += ["젊어서 고생해 일군 살림을 자식 대에 지킬 수 있을지 그것만 걱정이다", "자식 혼사 이야기만 나오면 말이 길어진다"]
     if not fam:
-        out += ["고향은 다른 고을인데 난리를 피해 흘러왔다", "이 고을 호족 집안과 먼 친척이라고 자랑한다"]
+        out.append("이 고을 호족 집안과 먼 친척이라고 자랑한다")
+        if not world.who(npc["id"]):  # 어릴 적부터 알던 고향 이웃이 '다른 고을에서 흘러왔다'고 하지 않게
+            out.append("고향은 다른 고을인데 난리를 피해 흘러왔다")
     if age >= 20 and not rich:
         out.append("빚에 쪼들려 밤잠을 설친다")
     if age >= 30 and not fam:
@@ -1393,6 +1407,38 @@ def _worry(world, npc, r_np):
     return [f"{josa(name, '은/는')} 올해 소출이 어떨지, 세금이 또 오를지 그런 걱정뿐이라고 했다."]
 
 
+_BIO_YEAR = None
+
+
+def _bio_year(key):
+    """그 역사 인물의 해설이 몇 년 무렵 처지로 적혔는가 (figures189·193·201·209). 184년 자료면 0."""
+    global _BIO_YEAR
+    if _BIO_YEAR is None:
+        from data.historical import HISTORICAL_FIGURES
+        from data.figures201 import LATE_201
+        from data.figures209 import LATE_209
+        _BIO_YEAR = {h["key"]: h.get("bio_year", 0) for h in HISTORICAL_FIGURES}
+        _BIO_YEAR.update({h["key"]: 201 for h in LATE_201})
+        _BIO_YEAR.update({h["key"]: 209 for h in LATE_209})
+    return _BIO_YEAR.get(key, 0)
+
+
+def _historical_self(world, npc):
+    """역사 인물이 스스로 털어놓는 제 이야기. 해설이 훗날 처지로 적혔으면 (점검: 184년의 황충이
+    '유비에게 간다. 정군산에서 하후연을 벤다'고, 곽도가 '원소의 모사. 원담을 받든다'고 하던 것) 고향과 지금 하는 일만."""
+    year = calendar.from_ord(world.date)[0]
+    if year >= _bio_year(npc.get("key")):
+        return _spoken_bio(npc.get("bio"))
+    first = (npc.get("bio") or "").split(". ")[0].strip().rstrip(".")
+    out = []
+    if first.endswith("사람") and len(first) <= 12:
+        out.append(f"{first}이라고 했다.")
+    occ = npc.get("occupation")
+    if occ and occ not in ("젊은이", "소년", "아이", "사내") and world.age_of(npc["id"]) >= 15:
+        out.append(f"지금은 {josa(occ, '으로/로')} 지낸다고 했다.")
+    return " ".join(out)
+
+
 def _spoken_bio(bio):
     """역사 인물의 해설문(정사·연의 출처, '이 게임에서는', 훗날의 일)을 빼고, 그 사람이 스스로 말할 수 있는 것만 남긴다."""
     import re
@@ -1475,14 +1521,22 @@ def resolve_conversation(world, action_id):
                     facts.append(f"{josa(name, '은/는')} 새로 보탤 소식은 없다면서도, 요즘 고을이 다 아는 그 일({known[:80]})을 "
                                  "제 처지에 빗대어 한참 곱씹었다. 걱정인지 원망인지 모를 말이 이어졌다.")
                 else:
-                    facts.append(f"{josa(name, '은/는')} 큰 소식은 없다며, 대신 요즘 고을 살림 이야기를 늘어놓았다: "
-                                 + world.rng.choice(LOCAL_TALK))
+                    # 같은 날 두 사람이 똑같은 살림 이야기를 하지 않게 (점검: 밤에 파재와 어머니가 같은 말을 했다)
+                    used = world.flags.setdefault("local_talk_used", [])
+                    opts = [t for t in LOCAL_TALK if t not in used] or list(LOCAL_TALK)
+                    pick = world.rng.choice(opts)
+                    world.flags["local_talk_used"] = (used + [pick])[-4:]
+                    facts.append(f"{josa(name, '은/는')} 큰 소식은 없다고 했다. 대신 {pick} 고을 살림 걱정을 한참 늘어놓았다.")
     elif action_id == "c_self":
         if r_np["trust"] >= 10 or _roll(world, _charm_p(world, npc)):
-            bio = _spoken_bio(npc["bio"]) if npc.get("historical") else _ensure_bio(world, npc)
+            bio = _historical_self(world, npc) if npc.get("historical") else _ensure_bio(world, npc)
             import re as _re
             # '이웃. 아들이 관군에…'처럼 앞에 붙은 신분 꼬리표를 떼고 이야기만 (점검: '털어놓았다: 이웃.'이 어색했다)
-            bio = _re.sub(r"^\s*[가-힣 ]{1,6}\.\s*", "", bio or "") if bio and not npc.get("historical") else bio
+            if bio and not npc.get("historical"):
+                # 지어낸 사연은 '신분. 사연, 사연.' 꼴이다. 신분 꼬리표를 떼고 사연을 한 문장씩 끊는다
+                # (점검: '털어놓았다. 집안 살림을 꾸리는 아낙. 밤잠을 설친다, 말이 길어진다.'가 어색했다)
+                body = bio.split(". ", 1)[1] if ". " in bio else bio
+                bio = " ".join(b.strip().rstrip(".") + "." for b in body.split(", ") if b.strip())
             facts.append(f"{josa(name, '이/가')} 자기 이야기를 털어놓았다. {bio}" if bio else
                          f"{josa(name, '이/가')} 고향과 집안 이야기를 조금 들려주었다.")
             world.adjust(nid, p["id"], trust=3, affection=2)
@@ -1629,11 +1683,15 @@ def resolve_conversation(world, action_id):
             world.log_event("brawl", [p["id"], nid], facts, cause="플레이어의 시비")
             _set_expr(npc, "분노로 일그러진 얼굴", world, "시비 끝의 주먹다짐")
             # 주먹다짐 끝에 '일거리나 도움을 청한다'가 이어서 뜨던 것: 싸운 뒤에는 이야기가 끝난다
-            facts.append(f"{josa(name, '은/는')} 침을 뱉고 돌아섰다. 구경꾼들이 흩어졌다.")
+            # F. 역사 인물·점잖은 사람이 '침을 뱉는' 것은 어울리지 않는다 (점검: 유비가 침을 뱉고 돌아섰다)
+            gentle = npc.get("historical") or npc["personality"].get("도덕", 50) >= 65
+            facts.append(f"{josa(name, '은/는')} " + ("옷깃을 여미고 말없이 돌아섰다." if gentle else "침을 뱉고 돌아섰다.") + " 구경꾼들이 흩어졌다.")
+            r_pn["bye_day"] = world.date  # 싸운 사람에게 그날 다시 말을 걸러 가지 않는다
             world.talking_to = None
         else:
             facts.append(f"{josa(name, '은/는')} 얼굴을 붉혔지만 싸움을 피하고 자리를 떴다.")
             _set_expr(npc, "굴욕을 삼키는 얼굴", world, "시비를 당함")
+            r_pn["bye_day"] = world.date  # 점검: 굴욕을 삼키고 자리를 뜬 사람에게 바로 다시 '말을 건다'가 뜨던 것
             world.talking_to = None
     elif action_id == "c_bye":
         world.talking_to = None
@@ -1661,7 +1719,7 @@ def resolve_conversation(world, action_id):
 # ---------------------------------------------------------------- 이동과 길 위의 사건
 
 GIFT_CAP = {"농민": 300, "군인": 500, "명문": 400, "상인": 1500, "호족": 4000}
-GIFT_SRC = {"농민": "곡식을 내다 팔아 마련한", "군인": "곡식을 내다 팔아 마련한", "명문": "세간을 팔아 겨우 마련한",
+GIFT_SRC = {"농민": "곡식을 내다 팔아 마련한", "군인": "곡식을 내다 팔아 마련한", "명문": "글 짓고 써 주며 아껴 모아 둔",
             "상인": "장사 밑천에서 떼어 낸", "호족": "곳간에서 꺼낸"}
 
 
@@ -1681,7 +1739,8 @@ def parting_gift(world):
     p["wealth"] += amt
     who = head["family"]["of_player"]
     src = GIFT_SRC.get(p["family_type"], "모아 둔")
-    tail = "'노자다. 아껴 써라.'" if p["family_type"] in ("호족", "상인") else \
+    # 점검: 곳간에 곡식을 쌓아 둔 명문가 아버지가 '세간을 팔아 겨우 마련한… 집에 남은 것도 얼마 안 된다'고 하던 것
+    tail = "'노자다. 아껴 써라.'" if p["family_type"] in ("호족", "상인") or head["wealth"] >= 1500 else \
            "'집에 남은 것도 얼마 안 된다. 급할 때 써라.'"
     gate = "대문" if p["family_type"] in ("호족", "상인", "명문") else "사립문"
     return (f"길을 나서는 아침, {josa(who, '이/가')} {gate} 밖까지 따라 나와 허리춤에서 꺼낸 전대를 쥐여 주었다. "

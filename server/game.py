@@ -1140,6 +1140,15 @@ class Game:
                 expr = looks.expression_line(w, ch)
                 if w.visit and w.visit.get("type") in ("funeral", "obituary"):
                     expr = None  # 초상집에서 '반갑게 고개를 끄덕여 보였다'가 나오던 것
+                facts_txt0 = " ".join(scene.get("facts", []))
+                if stype in ("conversation", "fight") or "작별을 고하고 물러났다" in facts_txt0 or \
+                        any(k in facts_txt0 for k in ("꾸짖", "코웃음", "얼굴이 굳", "시비를", "돌아섰다", "자리를 떴다", "끌려가",
+                                                       "사라질 때까지", "메고 나갔다", "숨을 거두", "세상을 떠났다")):
+                    # 점검: 꾸짖은 바로 뒤에 '어머니는 반갑게 고개를 끄덕여 보였다', 이야기 도중 '걸음을 재촉해 다가왔다',
+                    # 작별한 뒤 '반갑게 고개를 끄덕여 보였다', 관아에 끌려간 벗이 '차가운 눈으로 대꾸' — [사실]이 반응을 이미 말한다
+                    expr = None
+                if ch.get("location") != w.player.get("location"):
+                    expr = None  # 그 자리에 없는 사람(끌려간 벗 등)의 표정은 그리지 않는다
                 if expr and r.get("last_expr") != expr:  # 같은 표정 묘사를 대화마다 되풀이하지 않는다
                     paras.append(expr)
                 r["last_expr"] = expr
@@ -1307,6 +1316,19 @@ class Game:
             if w is not None:
                 # 자리표시('{p:126}')가 풀리지 않은 채 찍히던 것을 막는 그물: 장면에 내보내기 전에 이름으로 바꾼다
                 facts = [w.render(f) if isinstance(f, str) and "{p:" in f else f for f in facts]
+            import re as _re
+            # 점검: '손에 쥔 돈은 0전 남짓이다' → '한 푼도 없다'
+            facts = [_re.sub(r"(?<![0-9,])0전 남짓이다", "한 푼도 없다", f) if isinstance(f, str) else f for f in facts]
+            # 점검: '하던 일을 멈추었다. 바깥이 소란했다. 그러던 어느 날이었다. (눈앞의 일)… 큰 소식이…' — 소란은 소식 앞으로
+            facts = [f.replace("바깥이 소란했다. 그러던 어느 날이었다. ", "그러던 어느 날이었다. ") if isinstance(f, str) else f for f in facts]
+            # 점검: '열여드레째 되던 날, 누군가 찾아왔다. 어머니가 앓아누웠다. 황경은…' — 그사이 식구가 앓은 일은
+            # 찾아온 사람 이야기 사이에 끼지 않고 그 앞에 둔다
+            lead = next((k for k, f in enumerate(facts) if isinstance(f, str) and _re.search(r"(되던 날|이튿날), (누군가 찾아왔다|일이 생겼다)\.$", f)), None)
+            if lead is not None:
+                sick = [f for f in facts[lead + 1:] if isinstance(f, str) and ("앓아누웠다" in f or "병을 털고 일어났다" in f)]
+                if sick:
+                    rest = [f for f in facts if f not in sick]
+                    facts = rest[:lead] + sick + rest[lead:]
             scene = dict(scene, facts=_dedupe_facts(facts))
         narration, choices = None, None
         if settings.public_settings()["has_key"] and settings.usage_status()["blocked"]:
