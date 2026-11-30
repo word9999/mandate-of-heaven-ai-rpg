@@ -461,7 +461,15 @@ class Game:
                 from engine import lords
                 scene = lords.resolve(w, aid)
             else:
+                talk_with = w.talking_to
                 scene = actions.resolve(w, aid)
+                if talk_with and aid.startswith("c_") and scene and scene.get("facts"):
+                    # 오늘 이 사람과 나눈 일을 적어 둔다: 뒤 장면에서 AI가 앞서 한 말과 어긋나게 쓰지 않게
+                    # (AI 판: 방금 태평도를 꾸짖은 어머니가 몇 장면 뒤 '부적 물을 떠다 놓으니 마음이 놓인다')
+                    rr = w.rel(w.player_id, talk_with)
+                    log = [x for x in (rr.get("talk_today") or []) if x.get("date") == w.date]
+                    log.append({"date": w.date, "text": " ".join(scene["facts"])[:160]})
+                    rr["talk_today"] = log[-5:]
             from engine import crime_b, lords
             if w.phase in ("battle", "duel", "prisoner", "captive", "siege", "sack", "market", "crime", "jail", "hideout", "petition",
                            "arrest", "aftercrime", "edict", "strat", "fork", "civil", "council", "challenge", "opening"):
@@ -909,6 +917,10 @@ class Game:
                 elif ch.get("occupation"):
                     lines.append(f"  - 하는 일(겉으로 보이는 것): {ch['occupation']}")
                 lines.append(f"  - 플레이어를 대하는 마음(겉으로 드러나는 정도만 표현): {_rel_text(r_back)}")
+                today = [x["text"] for x in (r.get("talk_today") or []) if x.get("date") == w.date]
+                if today:
+                    lines.append("  - [오늘 이 사람과 이미 있었던 일] " + " / ".join(today[-4:])
+                                 + " (이 사람이 앞서 한 말·보인 마음과 어긋나게 쓰지 말 것. 꾸짖었으면 아직 그 마음이 남아 있다)")
                 lt = r.get("last_talk")
                 if lt and w.date - lt["date"] <= 360:
                     lines.append(f"  - [지난번 나눈 이야기] {calendar.format_date(lt['date'], False)}: {lt['text']} (이어지는 사이로 그릴 것)")

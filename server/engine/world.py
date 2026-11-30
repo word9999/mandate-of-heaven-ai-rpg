@@ -101,10 +101,10 @@ class World:
         return calendar.PARTS_OF_DAY[self.part]
 
     def advance_parts(self, n):
-        self.part += n
-        while self.part >= 4:
-            self.part -= 4
-            self.date += 1
+        """하루 안에서 때를 흘린다 (아침→낮→저녁→밤). 밤을 넘기지는 않는다:
+        잠을 자거나(쉬기) 날을 보내는 일(pass_days)이 있어야 다음 날 아침이 온다.
+        (AI 판: 저녁 저잣거리에서 몇 마디 나누었을 뿐인데 다음 장면이 '아침 햇살'이 되던 것)"""
+        self.part = min(3, self.part + n)
 
     def advance_days(self, n):
         self.date += n
