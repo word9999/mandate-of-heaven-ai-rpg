@@ -270,6 +270,10 @@ def world_candidates(world):
                         + (f" ({josa(REGIONS[hop]['name'], '을/를')} 거쳐)" if hop != goal else ""),
                         "hint": "지도에서 정한 길"})
     out = duty.adjust(world, out)  # 병졸: 말미 없이는 긴 수련·밭일·품팔이 못 함
+    from engine import standing
+    out = standing.adjust(world, standing.candidates(world) + out)  # 신분에 맞게 (병졸·현위·장관·속관·황건·호족·백성)
+    seen = set()
+    out = [c for c in out if not (c["id"] in seen or seen.add(c["id"]))]  # 현위의 제 일과 재능 선택지가 겹칠 때 하나만
     return situation.filter(world, out)  # 막 풀려남·다침·혐의: 어긋나는 선택지를 뺀다
 
 
@@ -397,6 +401,8 @@ def _used_today(world, r):
 
 def conversation_candidates(world):
     out = _conversation_candidates(world)
+    from engine import standing
+    out = standing.adjust_talk(world, out)
     r = world.rel(world.player_id, world.talking_to)
     used = _used_today(world, r)
     keep = [c for c in out if c["id"] not in used or c["id"] not in ONCE_A_DAY]

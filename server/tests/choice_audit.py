@@ -43,6 +43,22 @@ def add(kind, tag, text, key=None):
     ISS[kind].append(f"[{tag}] {text}"[:260])
 
 
+DUMP = defaultdict(lambda: defaultdict(set))  # 신분 → 선택지 id 머리 → 글 (AUDIT_DUMP=파일 이면 신분별 선택지를 모두 적는다)
+
+
+def status_of(w):
+    """플레이어의 신분·직위를 한 줄로 (신분별로 선택지를 모아 보려고)."""
+    p = w.player
+    try:
+        rank = M.rank_of(w, p["id"]) if p.get("army") else None
+    except Exception:  # noqa: BLE001
+        rank = None
+    offs = [(p.get("office") or {}).get("pos")] if p.get("office") else []
+    bits = [p.get("family_type") or "?", p.get("occupation") or "-", f"군:{rank}" if rank else "", f"관:{','.join(map(str, offs))}" if offs else "",
+            f"세력:{p.get('faction')}" if p.get("faction") else ""]
+    return " ".join(b for b in bits if b)
+
+
 def check(g, tag, prev_ids, prev_pick, hist):
     w = g.world
     cur = g.current
@@ -50,6 +66,10 @@ def check(g, tag, prev_ids, prev_pick, hist):
     ids = [c["id"] for c in ch]
     texts = [c["text"] for c in ch]
     p = w.player
+    if os.environ.get("AUDIT_DUMP") and w.phase == "world":
+        st = status_of(w) + (" [대화]" if w.talking_to else "")
+        for c in ch:
+            DUMP[st][re.sub(r"[:\d].*$", "", c["id"])].add(c["text"])
     where = f"{tag} {calendar.format_date(w.date, False).split('(')[-1].rstrip(')')} {w.phase}"
     if w.phase not in ("dead", "quiz") and not (1 <= len(ch) <= 5):
         add("선택지 개수 1~5 밖", where, f"{len(ch)}개: {texts}", key=f"{w.phase}{len(ch)}")
@@ -90,6 +110,31 @@ def check(g, tag, prev_ids, prev_pick, hist):
             add("군에 있는데 입대 선택지", where, c["text"], key=c["id"][:6])
         if w.part == 3 and w.phase == "world" and c["id"].startswith(NIGHT_BAD):
             add("한밤에 낮일·장보기·입대", where, c["text"], key=c["id"].split(":")[0])
+    # 신분에 맞지 않는 선택지 (점검: 현 병졸이 제 맘대로 자경단을 짜던 것, 관원이 품을 팔던 것, 태수가 '태수에게 건의'하던 것)
+    if w.phase == "world":
+        from engine import standing
+        role = standing.role(w)
+        pos = (p.get("office") or {}).get("pos")
+        rank = M.rank_of(w, p["id"]) if p.get("army") else None
+        for c in ch:
+            t, i = c["text"], c["id"]
+            bad = None
+            if role == "soldier" and ("자경단" in t or t.startswith("관아에 나가 ")):
+                bad = "병졸이 위의 허락 없이"
+            elif role in ("head", "staff", "police") and (i.startswith(("work1", "work10")) or "관원 나리" in t):
+                bad = "관원이 품팔이·관원 부르기"
+            elif role in ("head", "staff", "police") and i == "c_work" and not (w.characters.get(w.talking_to) or {}).get("family", {}).get("of_player"):
+                bad = "관원이 남에게 일거리를 청함"
+            elif pos in ("taesu", "guksang") and t.startswith("태수에게"):
+                bad = "태수가 태수에게"
+            elif role == "rebel" and ("관아에" in t or "관원 나리" in t or i.startswith("job:")):
+                bad = "황건 무리가 관아에"
+            elif rank in ("병졸", "오장", "십장") and i == "tal_supply":
+                bad = "병졸이 군량 장부를"
+            elif role in ("head", "police") and i.startswith("accuse:"):
+                bad = "장관·현위가 관아에 고발"
+            if bad:
+                add("신분에 안 맞는 선택지", where, f"{bad}: {t} ({standing.role(w)} {pos or ''} {rank or ''})", key=bad + i.split(":")[0])
     narr = cur.get("narration") or ""
     m = ART.search(narr)
     if m:
@@ -297,6 +342,31 @@ for s in range(3):
                crime.jail_candidates(w), None)
     play(f"옥{s}", g, TURNS // 2, 150 + s, prefer=("jail_", "j_"))
 
+# 신분·직위별로 선택지를 모아 볼 때만 더 도는 판 (AUDIT_DUMP): 모든 집안 × 모든 능력이 뛰어난 몸, 여러 관직
+if os.environ.get("AUDIT_DUMP"):
+    TOP = {"통솔": 70, "무력": 70, "지력": 70, "정치": 70, "매력": 70}  # 합계 상한 350
+    for k, (region, fam) in enumerate(FAMS):
+        play(f"만능{fam}", new_game(region, fam, 200 + k, dict(TOP)), TURNS, 200 + k, prefer=("tal_", "duty_", "job:", "enlist:"))
+    for k, pos in enumerate(["hyeonwi", "hyeonjang", "gongjo", "jubu", "dogu", "taesu", "jongsa", "gunri"]):
+        w = copy.deepcopy(base)
+        p = w.player
+        p["alive"], p["health"] = True, 90
+        p["attributes"].update(TOP)
+        p["location"] = p["home"]
+        OF.appoint(w, p["id"], pos, p["home"], appointer="시험", quiet=True)
+        play(f"관직{pos}", start_world(w), TURNS, 300 + k, prefer=("cv_", "ed_", "tal_"))
+    for k, rank in enumerate(["병졸", "둔장", "군사마", "교위"]):
+        w = copy.deepcopy(base)
+        p = w.player
+        p["alive"], p["health"] = True, 90
+        p["attributes"].update(TOP)
+        ours = next(a for a in w.armies if a["alive"] and a["faction"] == "관동군" and a.get("location"))
+        p["location"] = ours["location"]
+        M.join(w, p["id"], ours["id"])
+        if rank != "병졸":
+            M.set_rank(w, ours["id"], p["id"], rank, "시험")
+        play(f"만능군{rank}", start_world(w), TURNS, 320 + k, prefer=("tal_", "mil_"))
+
 # 일부러 둔 되풀이 (매파가 새 혼처를 내놓았을 때의 '다른 혼처', 이튿날 다시 청하는 일거리, 수련 같은 병서 공부)
 SOFT = {"방금 한 일이 또 선택지로"}
 INTENDED = ("v_match_other", "c_work", "sf_study")
@@ -316,6 +386,12 @@ for k, v in sorted(ISS.items(), key=lambda kv: -len(kv[1])):
 print("\n### 판마다 지나간 단계 (드문 장면이 실제로 나왔는지)")
 for t, c in PHASES.items():
     print(f"  {t}: " + ", ".join(f"{k} {n}" for k, n in c.most_common()))
+if os.environ.get("AUDIT_DUMP"):
+    with open(os.environ["AUDIT_DUMP"], "w", encoding="utf-8") as f:
+        for st in sorted(DUMP):
+            f.write(f"\n######## {st}\n")
+            for k in sorted(DUMP[st]):
+                f.write(f"  [{k}] " + " / ".join(sorted(DUMP[st][k])[:4]) + "\n")
 ok = not ERRS and not hard
 print("\n결과:", "통과" if ok else f"실패 (멈춤 {len(ERRS)}가지, 고칠 것 {sum(len(v) for v in hard.values())}가지)")
 sys.exit(0 if ok else 1)

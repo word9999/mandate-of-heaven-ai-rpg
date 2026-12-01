@@ -117,7 +117,8 @@ def military_candidates(world):
     if gifted(world, "무력", 75) and not commander and _ready(world, "tal_spar", 40):
         opts.append(("무력", {"id": "tal_spar", "label": "군영에서 이름난 용사에게 창을 맞대어 보자고 청한다",
                              "hint": "하루. 솜씨를 보일 기회. 질 수도 있다"}))
-    if gifted(world, "정치") and not commander and _ready(world, "tal_supply", 45):
+    if gifted(world, "정치") and not commander and _ready(world, "tal_supply", 45) and M.rank_of(world, p["id"]) not in ("병졸", "오장", "십장"):
+        # 병졸이 군량 장부를 펼쳐 볼 수는 없다 (장부는 둔장 위, 막부의 일)
         opts.append(("정치", {"id": "tal_supply", "label": "군량 장부를 살펴 새는 곳을 찾아 상관에게 아뢴다",
                              "hint": "이틀. 셈에 밝아야 한다. 누군가의 미움을 살 수도 있다"}))
     if gifted(world, "통솔") and _ready(world, "tal_order", 30):
@@ -236,18 +237,26 @@ def _bandit(world):
     pass_days(world, 3)
     growth.mark_martial(world)
     _exp(world, "무예", 3)
-    facts = ["관아에 나가 도적을 잡겠다고 자청했다. 현위는 반신반의하며 포졸 몇을 붙여 주었다. 사흘 동안 산길과 나루를 뒤졌다."]
+    from engine import standing
+    r = standing.role(world)
+    facts = [standing.bandit_lead(world) or "관아에 나가 도적을 잡겠다고 자청했다. 현위는 반신반의하며 포졸 몇을 붙여 주었다. 사흘 동안 산길과 나루를 뒤졌다."]
     if _roll(world, 0.5, "무력"):
         pay = world.rng.randrange(150, 400)
         p["wealth"] += pay
         _fame(world, 6)
-        facts.append(f"사흘째 밤, 산자락 움막에 숨은 도적 떼를 덮쳤다. 앞장선 우두머리를 단번에 거꾸러뜨리자 나머지는 무기를 던지고 엎드렸다. "
-                     f"현위가 상금 {pay}전을 내주며 당신의 이름을 장부에 적었다.")
+        reward = (f"태수부에 공이 올라가고, 도적의 재물에서 {pay}전이 포상으로 나왔다." if r == "police" else
+                  f"현위가 상금 {pay}전을 내주며 당신의 이름을 장부에 적었다.")
+        facts.append(f"사흘째 밤, 산자락 움막에 숨은 도적 떼를 덮쳤다. 앞장선 우두머리를 단번에 거꾸러뜨리자 나머지는 무기를 던지고 엎드렸다. " + reward)
+        if r == "soldier":
+            from engine import duty
+            D = duty.ensure(world)
+            world.adjust(D["chief"], p["id"], respect=6, trust=4)
         world.add_chronicle("관아를 도와 고을의 도적 떼를 잡았다.")
     else:
         p["health"] = max(1, p["health"] - world.rng.randrange(10, 25))
         p["injuries"].append("도적의 칼에 베인 어깨")
-        facts.append("도적 떼의 자취는 찾았으나, 덮치던 밤에 숨어 있던 졸개의 칼에 어깨를 베였다. 우두머리는 달아났다. 현위는 혀를 차며 약값이나 하라고 몇 푼을 쥐여 주었다.")
+        facts.append("도적 떼의 자취는 찾았으나, 덮치던 밤에 숨어 있던 졸개의 칼에 어깨를 베였다. 우두머리는 달아났다. "
+                     + ("포졸들 앞에서 체면이 말이 아니었다." if r == "police" else "현위는 혀를 차며 약값이나 하라고 몇 푼을 쥐여 주었다."))
         p["wealth"] += 30
     return {"scene_type": "routine", "facts": facts}
 
@@ -272,16 +281,29 @@ def _militia(world):
     from engine.simulation import pass_days
     from engine import actions
     p = _p(world)
+    from engine import standing
+    r = standing.role(world)
+    ok, lead = standing.militia_permit(world)
+    if not ok:
+        world.advance_parts(2)
+        return {"scene_type": "routine", "facts": [lead]}
     pass_days(world, 5)
     young = [c for c in actions.talk_targets(world, 8) if c["gender"] == "male" and 16 <= world.age_of(c["id"]) <= 40]
-    facts = ["닷새 동안 마을을 돌며 장정들을 불러 모았다. 낫과 몽둥이를 든 사내들을 조로 나누어 밤마다 돌아가며 마을 어귀를 지키게 하고, 징이 울리면 모일 곳을 정했다."]
+    body = {"soldier": "닷새 동안 마을을 돌며 장정들을 불러 모아 창 잡는 법과 대오를 가르쳤다. 낫과 몽둥이를 든 사내들을 조로 나누어 밤마다 돌아가며 마을 어귀를 지키게 하고, 징이 울리면 모일 곳을 정했다.",
+            "gentry": "닷새 동안 집안 소작인과 식객, 마을 장정들을 불러 모았다. 곳간의 창과 활을 내주고 조를 나누어 밤마다 장원과 마을 어귀를 지키게 하고, 징이 울리면 모일 곳을 정했다.",
+            "head": "마을마다 장정을 뽑아 올리라는 영을 내렸다. 닷새 동안 현위와 함께 마을을 돌며 조련을 살피고, 징이 울리면 모일 곳을 정하게 했다.",
+            "police": "포졸들을 마을마다 풀어 장정을 뽑아 모았다. 닷새 동안 창 잡는 법과 대오를 가르치고, 징이 울리면 모일 곳을 정했다."}.get(
+        r, "닷새 동안 마을을 돌며 장정들을 불러 모았다. 낫과 몽둥이를 든 사내들을 조로 나누어 밤마다 돌아가며 마을 어귀를 지키게 하고, 징이 울리면 모일 곳을 정했다.")
+    facts = ([lead] if lead else []) + [body]
     if _roll(world, 0.55, "통솔"):
         for c in young[:3]:
             world.adjust(c["id"], p["id"], respect=8, trust=4)
         _fame(world, 5)
         world.flags["militia"] = {"loc": p["location"], "date": world.date}
         facts.append("서툴던 장정들이 닷새 만에 제법 줄을 맞추었다. 마을 어른들이 당신을 두고 '저 사람 말이면 다들 듣는다'며 고개를 끄덕였다.")
-        world.add_chronicle("난리에 대비해 마을 장정들을 모아 자경단을 짰다.")
+        world.add_chronicle({"soldier": "현위의 허락을 받아 마을 장정들을 조련했다.", "head": "영을 내려 고을 장정들을 뽑아 조련했다.",
+                             "police": "포졸들을 풀어 고을 장정들을 뽑아 조련했다.", "common": "마을 어른들의 허락을 받아 장정들을 모아 조련했다."}.get(
+            r, "난리에 대비해 마을 장정들을 모아 자경단을 짰다."))
     else:
         facts.append("모인 사내는 많았으나 저마다 제 밭일이 바빠 사흘을 못 넘기고 흩어졌다. 사람을 부리는 일이 마음 같지 않았다.")
     return {"scene_type": "routine", "facts": facts}
